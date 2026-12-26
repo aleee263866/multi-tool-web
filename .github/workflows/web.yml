@@ -1,47 +1,13 @@
-# Prova l'app con i motori di Safari e Chrome; da main la pubblica su GitHub Pages.
-name: Web
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
+name: Diagnosi
+on: {push: {branches: [claude/diagnosi-safari]}}
+permissions: {contents: read}
 jobs:
-  prova:
+  d:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [webkit, chromium]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run build
-      - run: npm run prova
-        env:
-          BROWSER: ${{ matrix.browser }}
-      - if: matrix.browser == 'webkit' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  pubblica:
-    needs: prova
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    concurrency: pagine
-    environment:
-      name: github-pages
-      url: ${{ steps.pagina.outputs.page_url }}
-    steps:
-      - id: pagina
-        uses: actions/deploy-pages@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci && npx playwright install --with-deps webkit && npm run build
+      - run: node diagnosi.mjs
