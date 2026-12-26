@@ -32,28 +32,32 @@ export function trascina(posto, { voci, maniglia, fine }) {
     p.bx = p.el.offsetLeft; p.by = p.el.offsetTop;
     misura();
     p.el.dataset.inMano = 'si';
-    p.giro = requestAnimationFrame(passo);
+    segui();
+    p.giro = requestAnimationFrame(bordi);
   }
   // offsetLeft e offsetTop non risentono delle animazioni in corso; si rileggono solo quando l'ordine cambia
   function misura() { p.box = pezzi().map((e) => ({ e, x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })); }
   function muovi(e) {
     if (e.pointerId !== p?.id) return;
     p.x = e.clientX; p.y = e.clientY;
-    if (p.su) return;
+    if (p.su) return segui();
     const d = Math.hypot(p.x - p.x0, p.y - p.y0);
     if (maniglia ? d > 3 : e.pointerType === 'mouse' && d > 5) alza();
     else if (!maniglia && d > 9) molla(); // sta scorrendo la pagina
   }
-  function passo() {
-    // Vicino ai bordi la pagina scorre da sola
+  /** Vicino ai bordi la pagina scorre da sola, anche col dito fermo. Il resto non aspetta i fotogrammi: Safari può rallentarli. */
+  function bordi() {
     const alto = 90, basso = innerHeight - 170, v = p.y < alto ? p.y - alto : p.y > basso ? p.y - basso : 0;
-    if (v) scrollBy(0, Math.max(-14, Math.min(14, v / 5)));
+    if (v) { scrollBy(0, Math.max(-14, Math.min(14, v / 5))); segui(); }
+    p.giro = requestAnimationFrame(bordi);
+  }
+  function segui() {
     const dx = p.x - p.sx, dy = p.y - p.sy + scrollY - p.scroll, me = p.box[p.a];
     const cx = p.bx + dx + me.w / 2, cy = p.by + dy + me.h / 2;
     const n = p.box.findIndex((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
     if (n >= 0 && n !== p.a) porta(n);
-    p.el.style.transform = `translate(${p.bx + dx - p.el.offsetLeft}px, ${p.by + dy - p.el.offsetTop}px) scale(1.05)`;
-    p.giro = requestAnimationFrame(passo);
+    const { x, y } = p.box[p.a];
+    p.el.style.transform = `translate(${p.bx + dx - x}px, ${p.by + dy - y}px) scale(1.05)`;
   }
   function porta(n) {
     const altri = p.box.slice(Math.min(n, p.a), Math.max(n, p.a) + 1).map((b) => b.e).filter((e) => e !== p.el);
