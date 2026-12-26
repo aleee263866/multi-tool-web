@@ -38,14 +38,15 @@ export function interruttore(nome, sotto, acceso, cambia) {
 }
 
 let spegni;
-/** Un messaggio breve in basso, letto anche da VoiceOver. */
-export function avviso(testo, male) {
-  const a = document.getElementById('avviso');
-  a.textContent = testo;
+/** Un messaggio breve in basso, letto anche da VoiceOver. `annulla` aggiunge il pulsante per tornare indietro. */
+export function avviso(testo, male, annulla) {
+  const a = document.getElementById('avviso'), dove = document.querySelector('dialog[open]') ?? document.body;
+  if (a.parentNode !== dove) dove.append(a); // sopra una finestra aperta si vede solo quello che ci sta dentro
+  a.replaceChildren(h('span', null, testo), ...(annulla ? [h('button', { type: 'button', onclick: () => { a.dataset.su = 'no'; annulla(); } }, 'Annulla')] : []));
   a.dataset.male = male ? 'si' : 'no';
   a.dataset.su = 'si';
   clearTimeout(spegni);
-  spegni = setTimeout(() => { a.dataset.su = 'no'; }, male ? 5000 : 2400);
+  spegni = setTimeout(() => { a.dataset.su = 'no'; }, male || annulla ? 5000 : 2400);
 }
 
 /** Barra di avanzamento con Annulla. `lavoro.avanza(0.4, 'Pagina 2 di 5')`; dopo Annulla, avanza interrompe il lavoro. */

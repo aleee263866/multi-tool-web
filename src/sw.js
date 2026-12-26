@@ -1,7 +1,8 @@
 // Fa funzionare l'app senza internet. Una versione nuova prende il posto della vecchia quando l'app viene chiusa e riaperta,
-// mai a metà di un lavoro.
+// oppure quando la pagina dice che non c'è niente a metà e nessun'altra scheda la sta usando.
 const APP = 'app-__APP__', TESTO = 'testo-__TESTO__', FILE = __FILE__;
 self.addEventListener('install', (e) => e.waitUntil(caches.open(APP).then((c) => c.addAll(FILE.map((f) => new Request(f, { cache: 'reload' }))))));
+self.addEventListener('message', (e) => { if (e.data === 'subito') e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((v) => v.length < 2 && self.skipWaiting())); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (/^(app|testo)-/.test(k) && k !== APP && k !== TESTO) await caches.delete(k);
   await self.clients.claim();
