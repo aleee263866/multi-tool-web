@@ -4,7 +4,7 @@
 
 - **PDF:** foto in PDF, unisci, pagine (riordina, gira, togli), dividi, alleggerisci, password
 - **Utility:** testo da foto e PDF, immagini, codici QR
-- **Colori:** parte dal rosa, poi ognuno sceglie il suo
+- **Colori:** parte dal rosso di Multi-Tool, poi ognuno sceglie il suo, rosa compreso
 
 I file si lavorano sul telefono e non passano da nessun server. Dopo la prima apertura funziona anche senza internet.
 

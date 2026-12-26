@@ -32,7 +32,7 @@ for (const l of ['ita', 'eng']) await cp(join(mod, `@tesseract.js-data/${l}/4.0.
 const quadrata = (c) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#1c1b1e"/><g transform="translate(9.5 9.5) scale(.7)">${coltellino(c)}</g></svg>`;
 const png = (svg, w) => new Resvg(svg, { fitTo: { mode: 'width', value: w } }).render().asPng();
 for (const [nome, c] of COLORI) await writeFile(join(out, `icone/${nome.toLowerCase()}.png`), png(quadrata(c), 180));
-for (const w of [192, 512]) await writeFile(join(out, `icone/app-${w}.png`), png(quadrata(COLORI[1][1]), w));
+for (const w of [192, 512]) await writeFile(join(out, `icone/app-${w}.png`), png(quadrata(COLORI[0][1]), w));
 await writeFile(join(out, 'app.webmanifest'), JSON.stringify({
   name: 'Multi-Tool', short_name: 'Multi-Tool', description: 'PDF, foto, testo e codici QR, tutto sul telefono', lang: 'it',
   start_url: './', scope: './', display: 'standalone', background_color: '#1c1b1e', theme_color: '#1c1b1e',

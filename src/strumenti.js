@@ -1,6 +1,7 @@
 // Gli strumenti: cosa accettano, che scelte hanno e cosa fanno.
 import { icona } from './icone.js';
 import { Detto, avviso, bottone, campo, h, scelta, tasto } from './parti.js';
+import { fogli } from './fogli.js';
 import { apriImmagine, condividi, copia, eImmagine, ePdf, inBlob, libera, peso, quanti, scansiona, scegli, suTela, tela, tronco } from './file.js';
 import { lavora, porta, prendi, risultato, strumento, testata } from './schermate.js';
 
@@ -8,15 +9,48 @@ const PDF = 'application/pdf,.pdf', IMG = 'image/*';
 const pdf = () => import('./pdf.js'), lettore = () => import('./lettore.js'), ocr = () => import('./ocr.js');
 const oggi = () => new Date().toLocaleDateString('sv-SE'); // 2026-12-26, comodo da mettere in ordine
 
+/** La zona tratteggiata da cui si parte. */
+const invito = (ico, testo, sotto, onclick) => h('button.scegli', { type: 'button', onclick }, h('span.tondo', null, icona(ico, 26)), h('b', null, testo), h('small', null, sotto));
+
 function fotoPdf() {
   const NOTE = { scan: 'Schiarisce il foglio e toglie le ombre.', foto: 'Lascia i colori come sono.' };
   let scan = 'scan';
-  const nota = h('p.nota', { role: 'status' }, NOTE[scan]);
-  return strumento({
-    titolo: 'Foto in PDF', sotto: 'Appunti e fogli in un PDF solo', accetta: IMG, va: eImmagine, ordina: true, ico: 'foto', invito: 'Scegli o scatta le foto', azione: 'Crea il PDF',
-    opzioni: () => [scelta('Aspetto', [['scan', 'Scansione'], ['foto', 'Come la foto']], scan, (v) => { scan = v; nota.textContent = NOTE[v]; }), nota],
-    fai: async (s, l) => { const p = await pdf(); return { file: [p.nuovo(await p.daFoto(s.file, scan === 'scan', l), `Appunti ${oggi()}.pdf`)], nota: quanti(s.file.length, 'pagina', 'pagine') }; },
+  const nota = h('p.nota', { role: 'status' }, NOTE[scan]), fondo = h('div.fondo', { hidden: true });
+  const vuoto = invito('foto', 'Scegli o scatta le foto', 'Resta tutto sul tuo telefono', altre);
+  const g = fogli({
+    uno: 'foto', tanti: 'foto', tolto: 'Foto tolta', tolti: 'foto tolte', fondo, svuotabile: true, aggiungi: altre, cambia: vedi,
+    pulsanti: (s) => (s.length ? [] : [bottone('Crea il PDF', 'foto', crea, { principale: true })]),
   });
+  const aspetto = scelta('Aspetto', [['scan', 'Scansione'], ['foto', 'Come la foto']], scan, (v) => { scan = v; nota.textContent = NOTE[v]; g.ridipingi(); });
+  const corpo = h('div.corpo', null, vuoto, g.nodo, h('div', null, aspetto, nota)), main = h('main.schermo', null, testata('Foto in PDF', 'Appunti e fogli in un PDF solo'), corpo, fondo);
+  main.chiudi = g.chiudi;
+
+  function vedi() { const n = g.voci.length; vuoto.hidden = n > 0; g.nodo.hidden = corpo.lastChild.hidden = fondo.hidden = !n; }
+  async function altre() { metti(await scegli(IMG, true)); }
+  function metti(f) {
+    const buone = f.filter(eImmagine);
+    if (buone.length < f.length) avviso('Qui vanno solo le foto: gli altri file li ho lasciati fuori.', true);
+    g.aggiungi(buone.map((file) => ({ file, nome: (i) => `Foto ${i + 1}`, dipingi: () => anteprima(file) })));
+  }
+  /** Il foglio come verrà nel PDF, in piccolo. */
+  async function anteprima(f) {
+    const i = await apriImmagine(f), [c, x] = suTela(i, 480);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+    if (scan === 'scan') scansiona(c, x);
+    const b = await inBlob(c, 'image/jpeg', 0.8);
+    libera(c);
+    return b;
+  }
+  async function crea() {
+    const v = g.voci.map((x) => ({ file: x.file, giro: x.giro }));
+    corpo.inert = true;
+    const r = await lavora(fondo, async (l) => { const p = await pdf(); return p.nuovo(await p.daFoto(v, scan === 'scan', l), `Appunti ${oggi()}.pdf`); });
+    corpo.inert = false;
+    if (r && main.isConnected) { g.chiudi(); risultato(main, 'Foto in PDF', { file: [r], nota: quanti(v.length, 'pagina', 'pagine') }, () => porta([], 'foto-pdf')); }
+  }
+  metti(prendi());
+  vedi();
+  return main;
 }
 
 const unisci = () => strumento({
@@ -70,14 +104,18 @@ function password() {
   return m;
 }
 
-/** Le pagine di un PDF da riordinare, girare e togliere toccandole. */
+/** Le pagine di un PDF da riordinare, girare e togliere. */
 function pagine() {
-  let f, doc, voci = [], guarda;
-  const scelte = () => voci.filter((v) => v.b.getAttribute('aria-pressed') === 'true');
-  const griglia = h('div.pagine'), fondo = h('div.fondo', { hidden: true }), conta = h('p.nota', { role: 'status' });
-  const vuoto = h('button.scegli', { type: 'button', onclick: async () => prova((await scegli(PDF, false))[0]) }, h('span.tondo', null, icona('pagine', 26)), h('b', null, 'Scegli un PDF'), h('small', null, 'Resta tutto sul tuo telefono'));
-  const corpo = h('div.corpo', null, vuoto, conta, griglia), main = h('main.schermo', null, testata('Pagine', 'Riordina, gira, togli'), corpo, fondo);
-  main.chiudi = () => { guarda?.disconnect(); doc?.loadingTask.destroy(); doc = null; voci.forEach((v) => v.u && URL.revokeObjectURL(v.u)); };
+  let f, doc;
+  const fondo = h('div.fondo', { hidden: true });
+  const vuoto = invito('pagine', 'Scegli un PDF', 'Resta tutto sul tuo telefono', async () => prova((await scegli(PDF, false))[0]));
+  const g = fogli({
+    uno: 'pagina', tanti: 'pagine', tolto: 'Pagina tolta', tolti: 'pagine tolte', fondo,
+    pulsanti: (s, tutte) => [s.length && s.length < tutte.length ? bottone(s.length === 1 ? 'Salva solo questa' : `Salva solo queste ${s.length}`, 'forbici', () => salva(s, 'pagine'), { principale: true }) : bottone('Salva il PDF', 'fatto', () => salva(tutte, 'sistemato'), { principale: true })],
+  });
+  g.nodo.hidden = true;
+  const corpo = h('div.corpo', null, vuoto, g.nodo), main = h('main.schermo', null, testata('Pagine', 'Riordina, gira, togli'), corpo, fondo);
+  main.chiudi = () => { g.chiudi(); doc?.loadingTask.destroy(); doc = null; };
 
   async function prova(x) {
     if (!x) return;
@@ -87,58 +125,19 @@ function pagine() {
       const L = await lettore(), d = await L.apriPagine(x);
       if (!main.isConnected) return d.loadingTask.destroy();
       f = x; doc = d;
-      // Si disegnano solo le pagine che si stanno per vedere, una alla volta
-      let coda = Promise.resolve();
-      guarda = new IntersectionObserver((e) => { for (const { isIntersecting, target } of e) if (isIntersecting) { guarda.unobserve(target); const v = voci.find((q) => q.b === target); coda = coda.then(() => disegna(L, v)).catch(() => {}); } }, { rootMargin: '400px' });
-      voci = Array.from({ length: d.numPages }, (_, n) => {
-        const v = { n, giro: 0 };
-        v.foglio = h('span.foglio');
-        v.num = h('span.num', { 'aria-hidden': 'true' });
-        v.b = h('button.pagina', { type: 'button', 'aria-pressed': 'false', onclick: () => { v.b.setAttribute('aria-pressed', v.b.getAttribute('aria-pressed') !== 'true'); comandi(); } }, v.foglio, v.num);
-        return v;
-      });
-      vuoto.hidden = true; fondo.hidden = false;
-      mostra();
-      voci.forEach((v) => guarda.observe(v.b));
+      vuoto.hidden = true; g.nodo.hidden = fondo.hidden = false;
+      g.aggiungi(Array.from({ length: d.numPages }, (_, n) => ({ n, nome: (i) => `Pagina ${i + 1}${n !== i ? `, era la ${n + 1}` : ''}`, dipingi: async () => { const [c] = await L.disegna(d, n + 1, 480), b = await inBlob(c, 'image/jpeg', 0.8); libera(c); return b; } })));
     } catch (e) { avviso(e instanceof Detto ? e.message : 'Non riesco ad aprire questo PDF.', true); } finally { vuoto.removeAttribute('aria-busy'); }
   }
-  async function disegna(L, v) {
-    if (!doc) return;
-    const [c] = await L.disegna(doc, v.n + 1, 420);
-    v.u = URL.createObjectURL(await inBlob(c, 'image/jpeg', 0.8));
-    libera(c);
-    v.foglio.replaceChildren(h('img', { src: v.u, alt: '' }));
-    v.foglio.firstChild.style.transform = `rotate(${v.giro}deg)`;
-  }
-  function mostra() {
-    griglia.replaceChildren(...voci.map((v) => v.b));
-    voci.forEach((v, i) => { v.num.textContent = i + 1; v.b.setAttribute('aria-label', `Pagina ${i + 1}${v.n !== i ? `, era la ${v.n + 1}` : ''}${v.giro ? `, girata di ${v.giro} gradi` : ''}`); });
-    comandi();
-  }
-  function sposta(d) {
-    const s = new Set(scelte()), v = voci;
-    for (let k = 0; k < v.length; k++) { const i = d < 0 ? k : v.length - 1 - k, j = i + d; if (s.has(v[i]) && v[j] && !s.has(v[j])) [v[i], v[j]] = [v[j], v[i]]; }
-    mostra();
-    [...s][0].b.scrollIntoView({ block: 'nearest' });
-  }
-  function comandi() {
-    const s = scelte(), tutte = s.length === voci.length, attivo = document.activeElement?.closest('.fondo') && document.activeElement.getAttribute('aria-label');
-    conta.textContent = s.length ? (s.length === 1 ? '1 pagina scelta' : `${s.length} pagine scelte`) : 'Tocca le pagine da spostare, girare o togliere.';
-    fondo.replaceChildren(s.length ? h('div.attrezzi', null,
-      tasto('Sposta prima', 'freccia', () => sposta(-1), { spento: tutte || voci.indexOf(s[0]) === 0 && s.every((v, i) => voci[i] === v), misura: 22 }),
-      tasto('Sposta dopo', 'destra', () => sposta(1), { spento: tutte || s.every((v, i) => voci[voci.length - s.length + i] === v), misura: 22 }),
-      tasto('Gira', 'gira', () => { s.forEach((v) => { v.giro = (v.giro + 90) % 360; if (v.foglio.firstChild) v.foglio.firstChild.style.transform = `rotate(${v.giro}deg)`; }); mostra(); }, { misura: 22 }),
-      tasto('Togli', 'cestino', () => { voci = voci.filter((v) => !s.includes(v)); mostra(); avviso(s.length === 1 ? 'Pagina tolta' : `${s.length} pagine tolte`); }, { spento: tutte, misura: 22 }),
-      tasto('Lascia la scelta', 'x', () => { s.forEach((v) => v.b.setAttribute('aria-pressed', 'false')); comandi(); }, { misura: 22 })) : '',
-      s.length && !tutte ? bottone(s.length === 1 ? 'Salva solo questa' : `Salva solo queste ${s.length}`, 'forbici', () => salva(s), { principale: true }) : bottone('Salva il PDF', 'fatto', () => salva(voci), { principale: true }));
-    if (attivo) fondo.querySelector(`[aria-label="${attivo}"]:not(:disabled)`)?.focus();
-  }
-  async function salva(v) {
+  async function salva(scelte, come) {
+    const v = scelte.map((x) => ({ n: x.n, giro: x.giro }));
+    corpo.inert = true;
     const r = await lavora(fondo, async (l) => {
       const p = await pdf();
       await l.avanza(0.2, 'Preparo le pagine');
-      return p.nuovo(await p.componi(await p.apri(f), v), `${tronco(f)}-${v === voci ? 'sistemato' : 'pagine'}.pdf`);
+      return p.nuovo(await p.componi(await p.apri(f), v), `${tronco(f)}-${come}.pdf`);
     });
+    corpo.inert = false;
     if (r && main.isConnected) { main.chiudi(); risultato(main, 'Pagine', { file: [r], nota: quanti(v.length, 'pagina', 'pagine') }, () => porta([], 'pagine')); }
   }
   const portato = prendi().find(ePdf);

@@ -72,6 +72,7 @@ test('la home propone gli strumenti giusti e unisce due PDF nell\'ordine scelto'
   await apri();
   await scegli(tasto('Scegli file'), [await pdf('uno', 2), await pdf('due', 1)]);
   await p.getByRole('button', { name: /^Unisci/ }).click();
+  await tasto('Cambia posto a uno.pdf').click();
   await tasto('Sposta giù uno.pdf').click();
   await tasto('Unisci').click();
   await p.getByLabel('Nome').fill('Esame: storia');
@@ -95,10 +96,69 @@ test('le foto diventano pagine A4, dritte o sdraiate', async () => {
   assert.deepEqual(fuori, []);
 });
 
+/** Trascina col dito dove il motore lo permette, altrimenti col mouse. */
+async function trascina(da, a) {
+  const centro = async (l) => { const b = await l.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const i = await centro(da), f = await centro(a), passi = 8;
+  const punti = Array.from({ length: passi }, (_, n) => ({ x: i.x + (f.x - i.x) * (n + 1) / passi, y: i.y + (f.y - i.y) * (n + 1) / passi }));
+  if (motore === 'chromium') {
+    const c = await ctx.newCDPSession(p), manda = (type, q) => c.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [q] : [] });
+    await manda('touchStart', i);
+    await p.waitForTimeout(320);
+    for (const q of punti) { await manda('touchMove', q); await p.waitForTimeout(25); }
+    await p.waitForTimeout(120);
+    await manda('touchEnd');
+  } else {
+    await p.mouse.move(i.x, i.y); await p.mouse.down();
+    for (const q of punti) { await p.mouse.move(q.x, q.y); await p.waitForTimeout(25); }
+    await p.waitForTimeout(120);
+    await p.mouse.up();
+  }
+  await p.waitForTimeout(260);
+}
+
+test('le foto si trascinano, si girano, si invertono e si tolgono', async () => {
+  await apri('foto-pdf');
+  const foto = async (nome, w, h) => ({ name: nome, mimeType: 'image/png', buffer: await disegno(w, h) });
+  await scegli(p.getByRole('button', { name: /Scegli o scatta/ }), [await foto('a.png', 600, 800), await foto('b.png', 800, 600), await foto('c.png', 600, 800), await foto('d.png', 600, 800)]);
+  await p.locator('.carta img').nth(3).waitFor();
+  await trascina(tasto('Foto 2'), tasto('Foto 4')); // a c d b
+  assert.equal(await p.locator('[aria-pressed=true]').count(), 0, 'trascinare non sceglie');
+  await tasto('Inverti ordine').click(); // b d c a
+  await tasto('Foto 2').click();
+  await tasto('Gira').click(); // d diventa sdraiata
+  await tasto('Lascia la scelta').click();
+  await tasto('Foto 3').click();
+  await tasto('Togli').click(); // b d a
+  await p.getByRole('radio', { name: 'Come la foto' }).check();
+  await tasto('Crea il PDF').click();
+  assert.deepEqual((await leggi((await salva()).dati)).map((x) => x.lati), [[842, 595], [842, 595], [595, 842]]);
+  assert.deepEqual(fuori, []);
+});
+
+test('nell\'elenco si trascina dalla maniglia, e scorrere la griglia non sposta niente', async () => {
+  await apri('unisci');
+  await scegli(p.getByRole('button', { name: /Scegli PDF e foto/ }), [await pdf('uno', 1), await pdf('due', 1), await pdf('tre', 1)]);
+  await trascina(tasto('Cambia posto a tre.pdf'), tasto('Cambia posto a uno.pdf'));
+  await tasto('Unisci').click();
+  assert.deepEqual(testi(await leggi((await salva()).dati)), ['tre 1', 'uno 1', 'due 1']);
+  if (motore === 'chromium') {
+    await p.goto(`${sito.url}#/pagine`);
+    await scegli(p.getByRole('button', { name: /Scegli un PDF/ }), await pdf('lungo', 30));
+    const b = await tasto('Pagina 5').boundingBox(), c = await ctx.newCDPSession(p), x = b.x + 40;
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 500 }] });
+    for (let y = 480; y > 200; y -= 20) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.ok(await p.evaluate(() => scrollY) > 100, 'la pagina scorre');
+    assert.equal(await p.getByRole('button', { name: /era la/ }).count(), 0);
+  }
+  assert.deepEqual(fuori, []);
+});
+
 test('le pagine si spostano, si girano e si tolgono', async () => {
   await apri('pagine');
   await scegli(p.getByRole('button', { name: /Scegli un PDF/ }), await pdf('pag', 4));
-  await p.locator('.foglio img').nth(3).waitFor();
+  await p.locator('.carta img').nth(3).waitFor();
   await tasto('Pagina 4').click();
   await tasto('Sposta prima').click();
   await tasto('Gira').click();
@@ -231,10 +291,10 @@ test('Annulla ferma il lavoro e un file rovinato dà un messaggio chiaro', async
   assert.deepEqual(fuori, []);
 });
 
-test('il colore scelto resta, e parte dal rosa', async () => {
+test('il colore scelto resta, e parte dal rosso', async () => {
   await apri('impostazioni');
   const v = (n) => p.evaluate((n) => document.documentElement.style.getPropertyValue(n), n);
-  assert.equal(await v('--acc'), '#d73384');
+  assert.equal(await v('--acc'), '#cf2c31');
   await tasto('Viola').click();
   await p.getByRole('switch', { name: /Sfondo colorato/ }).check();
   await p.getByRole('radio', { name: 'Chiaro' }).check();
