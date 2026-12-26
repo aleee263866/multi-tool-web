@@ -1,5 +1,6 @@
 // La forma comune degli strumenti: file scelti, opzioni, un pulsante in basso, il risultato.
 import { icona } from './icone.js';
+import { trascina } from './trascina.js';
 import { Annullato, Detto, avviso, bottone, campo, h, lavoro, tasto } from './parti.js';
 import { apriImmagine, condividi, copia, eImmagine, inBlob, libera, peso, quanti, scegli, tela } from './file.js';
 
@@ -47,18 +48,26 @@ const segno = (f) => { const s = h('span.segno', null, icona(eImmagine(f) ? 'imm
 /** L'elenco dei file, con le frecce quando l'ordine conta. */
 export function elenco(stato, { ordina, cambia }) {
   const lista = h('ul.elenco'), righe = new Map();
-  const sposta = (f, d) => { const v = stato.file, i = v.indexOf(f); [v[i], v[i + d]] = [v[i + d], v[i]]; cambia(); righe.get(f).querySelector(`[data-d="${d}"]:not(:disabled), [data-d]:not(:disabled)`)?.focus(); };
+  const sposta = (f, d) => { const v = stato.file, i = v.indexOf(f); if (!v[i + d]) return; [v[i], v[i + d]] = [v[i + d], v[i]]; cambia(); righe.get(f).querySelector(`[data-d="${d}"]:not(:disabled), [data-d]:not(:disabled)`)?.focus(); };
+  if (ordina) trascina(lista, { voci: 'li', maniglia: '.presa', fine: (da, a) => { stato.file.splice(a, 0, ...stato.file.splice(da, 1)); cambia(); } });
   const riga = (f) => {
     const li = h('li', null, segno(f), h('span.testi', null, h('b', null, f.name), h('small', null, peso(f.size))));
-    if (ordina) for (const [d, ico, t] of [[-1, 'su', 'Sposta su'], [1, 'giu', 'Sposta giù']]) { const b = tasto(`${t} ${f.name}`, ico, () => sposta(f, d)); b.dataset.d = d; li.append(b); }
+    // La maniglia si trascina; toccandola, per chi non può trascinare, compaiono le frecce
+    if (ordina) {
+      const frecce = [[-1, 'su', 'Sposta su'], [1, 'giu', 'Sposta giù']].map(([d, ico, t]) => { const b = tasto(`${t} ${f.name}`, ico, () => sposta(f, d)); b.dataset.d = d; return b; });
+      const presa = tasto(`Cambia posto a ${f.name}`, 'presa', () => { const su = li.dataset.aperta !== 'si'; li.dataset.aperta = su ? 'si' : 'no'; presa.setAttribute('aria-expanded', su); }, { classe: 'presa' });
+      presa.setAttribute('aria-expanded', 'false');
+      li.append(...frecce, presa);
+    }
     li.append(tasto(`Togli ${f.name}`, 'x', () => { const i = stato.file.indexOf(f); stato.file.splice(i, 1); cambia(); (lista.children[Math.min(i, lista.children.length - 1)]?.lastChild ?? document.querySelector('.scegli'))?.focus(); }));
     return li;
   };
   lista.aggiorna = () => {
     for (const f of righe.keys()) if (!stato.file.includes(f)) righe.delete(f);
-    lista.replaceChildren(...stato.file.map((f) => { if (!righe.has(f)) righe.set(f, riga(f)); return righe.get(f); }));
-    const v = [...lista.children];
-    v.forEach((li, i) => li.querySelectorAll('[data-d]').forEach((b) => { b.hidden = v.length < 2; b.disabled = b.dataset.d < 0 ? i === 0 : i === v.length - 1; }));
+    const v = stato.file.map((f) => { if (!righe.has(f)) righe.set(f, riga(f)); return righe.get(f); });
+    if (v.length !== lista.children.length || v.some((x, i) => x !== lista.children[i])) lista.replaceChildren(...v);
+    lista.dataset.tanti = v.length > 1 ? 'si' : 'no';
+    v.forEach((li, i) => li.querySelectorAll('[data-d]').forEach((b) => { b.disabled = b.dataset.d < 0 ? i === 0 : i === v.length - 1; }));
   };
   return lista;
 }

@@ -1,7 +1,7 @@
 // Le operazioni sui PDF. Stesse regole del programma per Windows (src/pdf.rs nella repo multi-tool).
 import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, degrees } from '@cantoo/pdf-lib';
 import { Detto } from './parti.js';
-import { apriImmagine, ePdf, inBlob, libera, scansiona, suTela, tela, tronco } from './file.js';
+import { apriImmagine, ePdf, girata, inBlob, libera, scansiona, suTela, tela, tronco } from './file.js';
 
 const n = PDFName.of;
 export const nuovo = (dati, nome) => new File([dati], nome, { type: 'application/pdf' });
@@ -24,19 +24,22 @@ const salva = (d) => d.save({ useObjectStreams: true, objectsPerTick: 200 });
 
 const A4 = [595.28, 841.89];
 /** Una pagina A4 per immagine, dritta o sdraiata a seconda della foto. */
-async function mettiFoto(d, f, scan) {
-  const i = await apriImmagine(f), [c, x] = suTela(i, 2340);
+async function mettiFoto(d, f, scan, giro = 0) {
+  const i = await apriImmagine(f);
+  let [c, x] = suTela(i, 2340);
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(i, 0, 0, c.width, c.height);
   if (scan) scansiona(c, x);
+  if (giro) { const g = girata(c, giro); libera(c); c = g; }
   const { width: w, height: h } = c, b = await inBlob(c, 'image/jpeg', scan ? 0.72 : 0.82);
   libera(c);
   const p = d.addPage(w > h ? [A4[1], A4[0]] : A4), g = p.getSize(), k = Math.min(g.width / w, g.height / h);
   p.drawImage(await d.embedJpg(await b.arrayBuffer()), { x: (g.width - w * k) / 2, y: (g.height - h * k) / 2, width: w * k, height: h * k });
 }
-export async function daFoto(file, scan, l) {
+/** `foto`: [{ file, giro }, ...] nell'ordine delle pagine. */
+export async function daFoto(foto, scan, l) {
   const d = await PDFDocument.create();
-  for (const [i, f] of file.entries()) { await l.avanza(i / file.length, `Foto ${i + 1} di ${file.length}`); await mettiFoto(d, f, scan); }
+  for (const [i, { file, giro }] of foto.entries()) { await l.avanza(i / foto.length, `Foto ${i + 1} di ${foto.length}`); await mettiFoto(d, file, scan, giro); }
   await l.avanza(0.98, 'Salvo');
   return salva(d);
 }

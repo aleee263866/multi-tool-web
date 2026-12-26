@@ -58,6 +58,11 @@ export const suTela = (i, lato, area = 16e6) => {
   const [c, x] = tela(w * k, h * k);
   return [c, x];
 };
+export const girata = (c, gradi) => {
+  const storto = gradi % 180 !== 0, [g, x] = tela(storto ? c.height : c.width, storto ? c.width : c.height);
+  x.translate(g.width / 2, g.height / 2); x.rotate(gradi * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2);
+  return g;
+};
 export const inBlob = (c, tipo, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Detto('Il telefono ha finito la memoria. Chiudi altre app e riprova.'))), tipo, q));
 
 /** Vero per lavagne, slide e schermate scure: il fondo è la parte scura, le scritte quella chiara. */

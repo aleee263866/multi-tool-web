@@ -47,7 +47,7 @@ export function tavolozza(scuro, colore, tinto) {
   return { ...b, muted, err, acc, onAcc: inchiostro(acc), accHover, accText, accSoft };
 }
 
-const CHIAVE = 'multi-tool-aspetto', BASE = { tema: 'auto', colore: '#d73384', tinto: false };
+const CHIAVE = 'multi-tool-aspetto', BASE = { tema: 'auto', colore: '#cf2c31', tinto: false };
 export function aspetto() {
   try {
     const a = { ...BASE, ...JSON.parse(localStorage.getItem(CHIAVE)) };

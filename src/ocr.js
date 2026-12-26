@@ -1,7 +1,7 @@
 // Legge il testo dalle immagini con Tesseract, in italiano e inglese. Il motore si scarica al primo uso e poi resta.
 import { createWorker, OEM, PSM } from 'tesseract.js';
 import { Detto } from './parti.js';
-import { libera, scansiona, tela } from './file.js';
+import { girata, libera, scansiona } from './file.js';
 
 const qui = (p) => new URL(p, document.baseURI).href;
 let motore, avanti = () => {};
@@ -38,12 +38,6 @@ function pulito(blocchi) {
     .map((p) => p.lines.filter((r) => r.confidence >= 50).map(riga).filter((t) => /[\p{L}\d]/u.test(t)).join('\n'))
     .filter(Boolean).join('\n\n');
 }
-const girata = (c, gradi) => {
-  const storto = gradi % 180 !== 0, [g, x] = tela(storto ? c.height : c.width, storto ? c.width : c.height);
-  x.translate(g.width / 2, g.height / 2); x.rotate(gradi * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2);
-  return g;
-};
-
 export async function leggi(c, x, l, da, quota, dice) {
   scansiona(c, x);
   prepara(c, x);
