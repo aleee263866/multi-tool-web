@@ -125,14 +125,62 @@ test('le foto si trascinano, si girano, si invertono e si tolgono', async () => 
   await trascina(tasto('Foto 2'), tasto('Foto 4')); // a c d b
   assert.equal(await p.locator('[aria-pressed=true]').count(), 0, 'trascinare non sceglie');
   await tasto('Inverti ordine').click(); // b d c a
-  await tasto('Foto 2').click();
+  await tasto('Scegli foto 2').click();
   await tasto('Gira').click(); // d diventa sdraiata
   await tasto('Lascia la scelta').click();
-  await tasto('Foto 3').click();
+  await tasto('Scegli foto 3').click();
+  await tasto('Togli').click();
+  await tasto('Annulla').click();
+  await tasto('Scegli foto 3').click();
   await tasto('Togli').click(); // b d a
-  await p.getByRole('radio', { name: 'Come la foto' }).check();
+  await p.getByRole('radio', { name: 'Scansione' }).check();
   await tasto('Crea il PDF').click();
   assert.deepEqual((await leggi((await salva()).dati)).map((x) => x.lati), [[842, 595], [842, 595], [595, 842]]);
+  assert.deepEqual(fuori, []);
+});
+
+test('l\'anteprima mostra la foto intera, la gira, la ingrandisce e la toglie', async () => {
+  await apri('foto-pdf');
+  await scegli(p.getByRole('button', { name: /Scegli o scatta/ }), [{ name: 'a.png', mimeType: 'image/png', buffer: await disegno(1500, 2000) }, { name: 'b.png', mimeType: 'image/png', buffer: await disegno(1600, 900) }, { name: 'c.png', mimeType: 'image/png', buffer: await disegno(900, 900) }]);
+  await p.locator('.carta img').nth(2).waitFor();
+  assert.ok(await p.getByRole('radio', { name: 'Originale' }).isChecked());
+  await tasto('Foto 1').click();
+  const v = p.getByRole('dialog', { name: 'Anteprima' }), img = v.locator('img'), pronta = (w) => p.waitForFunction((w) => { const c = document.querySelector('.campoVisivo'); return !c.hasAttribute('aria-busy') && c.querySelector('img').naturalWidth === w; }, w);
+  await pronta(1500);
+  const campo = await v.locator('.campoVisivo').boundingBox(), dentro = async () => { await p.waitForTimeout(300); const b = await img.boundingBox(); return b.x >= campo.x - 1 && b.y >= campo.y - 1 && b.x + b.width <= campo.x + campo.width + 1 && b.y + b.height <= campo.y + campo.height + 1 && (Math.abs(b.width - campo.width) < 2 || Math.abs(b.height - campo.height) < 2); };
+  assert.ok(await dentro(), 'riempie lo schermo senza uscirne');
+  await v.getByRole('button', { name: 'Gira' }).click();
+  assert.ok(await dentro(), 'anche girata');
+  const prima = (await img.boundingBox()).width;
+  await v.locator('.campoVisivo').dblclick();
+  await p.waitForTimeout(300);
+  assert.ok((await img.boundingBox()).width > prima * 2, 'due tocchi ingrandiscono');
+  await v.locator('.campoVisivo').dblclick();
+  await p.waitForTimeout(350);
+  const cx = campo.x + campo.width / 2, cy = campo.y + campo.height / 2;
+  await p.mouse.move(cx + 80, cy); await p.mouse.down(); await p.mouse.move(cx, cy); await p.mouse.move(cx - 60, cy); await p.mouse.up();
+  await pronta(1600);
+  await v.getByText('2 di 3').waitFor();
+  await v.getByRole('button', { name: 'Togli' }).click();
+  await pronta(900);
+  await v.getByText('2 di 2').waitFor();
+  await v.getByRole('button', { name: 'Annulla' }).click();
+  await v.getByText('2 di 3').waitFor();
+  await pronta(1600);
+  await v.getByRole('button', { name: 'Togli' }).click();
+  await v.getByText('2 di 2').waitFor();
+  await v.getByRole('button', { name: 'Chiudi' }).click();
+  await tasto('Indietro').click();
+  await p.getByRole('link', { name: 'Foto in PDF' }).click();
+  await tasto('Foto 1, girata di 90 gradi').waitFor(); // uscendo non si è perso niente
+  await p.getByRole('radio', { name: 'Come la foto' }).check();
+  await tasto('Crea il PDF').click();
+  await tasto('Guarda il PDF').click();
+  await v.getByText('1 di 2').waitFor();
+  await v.getByRole('button', { name: 'Successiva' }).click();
+  await v.getByText('2 di 2').waitFor();
+  await p.keyboard.press('Escape');
+  assert.deepEqual((await leggi((await salva()).dati)).map((x) => x.lati), [[842, 631], [842, 842]]);
   assert.deepEqual(fuori, []);
 });
 
@@ -159,11 +207,11 @@ test('le pagine si spostano, si girano e si tolgono', async () => {
   await apri('pagine');
   await scegli(p.getByRole('button', { name: /Scegli un PDF/ }), await pdf('pag', 4));
   await p.locator('.carta img').nth(3).waitFor();
-  await tasto('Pagina 4').click();
+  await tasto('Scegli pagina 4').click();
   await tasto('Sposta prima').click();
   await tasto('Gira').click();
   await tasto('Lascia la scelta').click();
-  await tasto('Pagina 1').click();
+  await tasto('Scegli pagina 1').click();
   await tasto('Togli').click();
   await tasto('Salva il PDF').click();
   const r = await leggi((await salva()).dati);
@@ -315,6 +363,28 @@ test('a 320 punti di larghezza non si esce dallo schermo', async () => {
     const m = await p.evaluate(() => ({ larga: document.documentElement.scrollWidth, schermo: document.documentElement.clientWidth, fuori: [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((e) => e.outerHTML.slice(0, 80)) }));
     assert.ok(m.schermo === 320 && m.larga <= 320 && !m.fuori.length, `/${s} ${JSON.stringify(m)}`);
   }
+});
+
+test('una versione nuova si mette da sola dalla home, mai a metà di un lavoro', { skip: motore !== 'chromium' }, async () => {
+  await apri();
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await p.reload();
+  const nuova = async (n) => {
+    sito.finti.set('sw.js', Buffer.from((await readFile(join(import.meta.dirname, '../dist/sw.js'), 'utf8')).replace(/'app-\w+'/, `'app-prova${n}'`)));
+    sito.finti.set('', Buffer.from((await readFile(join(import.meta.dirname, '../dist/index.html'), 'utf8')).replace('<body>', `<body data-versione="${n}">`)));
+  };
+  try {
+    await p.getByRole('link', { name: 'Unisci' }).click();
+    await scegli(p.getByRole('button', { name: /Scegli PDF e foto/ }), [await pdf('uno', 1)]);
+    await nuova(1);
+    await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+    await p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting);
+    await p.waitForTimeout(300);
+    await tasto('Togli uno.pdf').waitFor(); // il lavoro è ancora lì
+    await tasto('Togli uno.pdf').click();
+    await tasto('Indietro').click();
+    await p.locator('body[data-versione="1"]').waitFor();
+  } finally { sito.finti.clear(); }
 });
 
 // Playwright sa staccare la rete ai service worker solo in Chromium

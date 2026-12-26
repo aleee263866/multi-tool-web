@@ -23,23 +23,23 @@ export async function apri(f, password) {
 const salva = (d) => d.save({ useObjectStreams: true, objectsPerTick: 200 });
 
 const A4 = [595.28, 841.89];
-/** Una pagina A4 per immagine, dritta o sdraiata a seconda della foto. */
-async function mettiFoto(d, f, scan, giro = 0) {
+/** Una pagina per immagine: A4 dritta o sdraiata a seconda della foto, oppure `intera`, grande come la foto e senza bordi. */
+async function mettiFoto(d, f, { scan, giro = 0, intera } = {}) {
   const i = await apriImmagine(f);
-  let [c, x] = suTela(i, 2340);
+  let [c, x] = suTela(i, scan ? 2340 : 2600);
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(i, 0, 0, c.width, c.height);
   if (scan) scansiona(c, x);
   if (giro) { const g = girata(c, giro); libera(c); c = g; }
-  const { width: w, height: h } = c, b = await inBlob(c, 'image/jpeg', scan ? 0.72 : 0.82);
+  const { width: w, height: h } = c, b = await inBlob(c, 'image/jpeg', scan ? 0.72 : 0.86);
   libera(c);
-  const p = d.addPage(w > h ? [A4[1], A4[0]] : A4), g = p.getSize(), k = Math.min(g.width / w, g.height / h);
+  const z = A4[1] / Math.max(w, h), p = d.addPage(intera ? [w * z, h * z] : w > h ? [A4[1], A4[0]] : A4), g = p.getSize(), k = Math.min(g.width / w, g.height / h);
   p.drawImage(await d.embedJpg(await b.arrayBuffer()), { x: (g.width - w * k) / 2, y: (g.height - h * k) / 2, width: w * k, height: h * k });
 }
 /** `foto`: [{ file, giro }, ...] nell'ordine delle pagine. */
-export async function daFoto(foto, scan, l) {
+export async function daFoto(foto, { scan, intera }, l) {
   const d = await PDFDocument.create();
-  for (const [i, { file, giro }] of foto.entries()) { await l.avanza(i / foto.length, `Foto ${i + 1} di ${foto.length}`); await mettiFoto(d, file, scan, giro); }
+  for (const [i, { file, giro }] of foto.entries()) { await l.avanza(i / foto.length, `Foto ${i + 1} di ${foto.length}`); await mettiFoto(d, file, { scan, giro, intera }); }
   await l.avanza(0.98, 'Salvo');
   return salva(d);
 }
@@ -48,7 +48,7 @@ export async function unisci(file, l) {
   const d = await PDFDocument.create();
   for (const [i, f] of file.entries()) {
     await l.avanza(i / file.length, `Aggiungo ${f.name}`);
-    if (!ePdf(f)) { await mettiFoto(d, f, false); continue; }
+    if (!ePdf(f)) { await mettiFoto(d, f); continue; }
     const s = await apri(f);
     for (const p of await d.copyPages(s, s.getPageIndices())) d.addPage(p);
   }

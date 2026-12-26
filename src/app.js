@@ -3,7 +3,7 @@ import { icona } from './icone.js';
 import { coltellino } from './logo.js';
 import { avviso, bottone, h, interruttore, scelta, tasto } from './parti.js';
 import { peso, quanti, scegli } from './file.js';
-import { elenco, porta, prendi, testata } from './schermate.js';
+import { bozze, elenco, porta, prendi, testata } from './schermate.js';
 import { STRUMENTI, adatti } from './strumenti.js';
 import { COLORI, aspetto, cambiaAspetto, segui } from './tema.js';
 
@@ -19,7 +19,7 @@ function home() {
     h('header.marchio', null, logo(40), h('b', null, 'Multi-Tool'), h('a.tasto', { href: '#/impostazioni', 'aria-label': 'Impostazioni' }, icona('impostazioni', 24))),
     h('h1', { tabindex: -1 }, 'Cosa facciamo?'),
     h('div.riquadro', null, h('b', null, 'Parti da una foto o da un PDF'), h('p', null, 'Ti mostro subito cosa ci puoi fare'),
-      bottone('Scegli file', 'cartella', async () => { const f = await scegli('image/*,application/pdf,.pdf', true); if (f.length) porta(f, 'file'); }, { principale: true })),
+      bottone('Scegli file', 'cartella', async () => { scegliendo = true; const f = await scegli('image/*,application/pdf,.pdf', true); scegliendo = false; if (f.length) porta(f, 'file'); }, { principale: true })),
     invito(),
     [...gruppi].map(([g, v]) => h('section', null, h('h2', null, g), h('nav.griglia', { 'aria-label': g }, v.map(([k, s]) => h('a.mattonella', { href: `#/${k}` }, icona(s.ico, 26), h('span', null, s.nome)))))));
 }
@@ -80,16 +80,33 @@ function mostra() {
   if (nuova) history.replaceState({ dentro: k !== '' && profondo > 0, n: profondo }, '');
   const n = history.state.n ?? 0, verso = n >= (prima ?? 0) ? 'avanti' : 'indietro';
   prima = n; profondo = n + 1;
+  document.querySelector('dialog[open]')?.close();
   app.firstChild?.chiudi?.();
   const s = k === '' ? home() : k === 'file' ? conFile() : k === 'impostazioni' ? impostazioni() : Object.hasOwn(STRUMENTI, k) ? STRUMENTI[k].apri() : home();
   s.dataset.verso = app.firstChild ? verso : 'fermo';
   const dentro = !!app.firstChild;
   app.replaceChildren(s);
   document.title = k === '' ? 'Multi-Tool' : `${s.querySelector('h1')?.textContent ?? ''} - Multi-Tool`;
+  aggiornati();
   if (dentro) { scrollTo(0, 0); s.querySelector('h1')?.focus({ preventScroll: true }); }
 }
+
+// Una versione nuova si mette da sola, ma solo dalla home e senza lavori a metà: ricaricare farebbe perdere i file scelti
+let pronta = null, cambio = false, scegliendo = false;
+const inPace = () => /^#?\/?$/.test(location.hash) && !scegliendo && !bozze.size && !document.querySelector('dialog[open]');
+function aggiornati() { if (inPace()) { if (cambio) location.reload(); else pronta?.postMessage('subito'); } }
+
 addEventListener('hashchange', mostra);
 mostra();
 segui();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const c = navigator.serviceWorker;
+  c.register('sw.js').then((r) => {
+    const vedi = (w) => { if (w.state === 'installed' && c.controller) { pronta = w; aggiornati(); } };
+    if (r.waiting) vedi(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => vedi(w)); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+  c.addEventListener('controllerchange', () => { if (pronta) { cambio = true; aggiornati(); } });
+}
 addEventListener('unhandledrejection', (e) => { console.error(e.reason); avviso('Qualcosa è andato storto. Riprova.', true); });

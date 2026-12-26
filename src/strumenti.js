@@ -2,8 +2,9 @@
 import { icona } from './icone.js';
 import { Detto, avviso, bottone, campo, h, scelta, tasto } from './parti.js';
 import { fogli } from './fogli.js';
+import { grande, paginaGrande } from './guarda.js';
 import { apriImmagine, condividi, copia, eImmagine, ePdf, inBlob, libera, peso, quanti, scansiona, scegli, suTela, tela, tronco } from './file.js';
-import { lavora, porta, prendi, risultato, strumento, testata } from './schermate.js';
+import { bozze, lavora, porta, prendi, risultato, strumento, testata } from './schermate.js';
 
 const PDF = 'application/pdf,.pdf', IMG = 'image/*';
 const pdf = () => import('./pdf.js'), lettore = () => import('./lettore.js'), ocr = () => import('./ocr.js');
@@ -14,29 +15,35 @@ const invito = (ico, testo, sotto, onclick) => h('button.scegli', { type: 'butto
 
 function fotoPdf() {
   const NOTE = { scan: 'Schiarisce il foglio e toglie le ombre.', foto: 'Lascia i colori come sono.' };
-  let scan = 'scan';
+  const prima = bozze.get('foto-pdf');
+  let scan = prima?.scan ?? 'foto', foglio = prima?.foglio ?? 'a4';
   const nota = h('p.nota', { role: 'status' }, NOTE[scan]), fondo = h('div.fondo', { hidden: true });
   const vuoto = invito('foto', 'Scegli o scatta le foto', 'Resta tutto sul tuo telefono', altre);
   const g = fogli({
     uno: 'foto', tanti: 'foto', tolto: 'Foto tolta', tolti: 'foto tolte', fondo, svuotabile: true, aggiungi: altre, cambia: vedi,
     pulsanti: (s) => (s.length ? [] : [bottone('Crea il PDF', 'foto', crea, { principale: true })]),
   });
-  const aspetto = scelta('Aspetto', [['scan', 'Scansione'], ['foto', 'Come la foto']], scan, (v) => { scan = v; nota.textContent = NOTE[v]; g.ridipingi(); });
-  const corpo = h('div.corpo', null, vuoto, g.nodo, h('div', null, aspetto, nota)), main = h('main.schermo', null, testata('Foto in PDF', 'Appunti e fogli in un PDF solo'), corpo, fondo);
+  const aspetto = scelta('Aspetto', [['foto', 'Originale'], ['scan', 'Scansione']], scan, (v) => { scan = v; nota.textContent = NOTE[v]; g.ridipingi(); ricorda(); });
+  const pagina = scelta('Pagina', [['a4', 'A4'], ['foto', 'Come la foto']], foglio, (v) => { foglio = v; ricorda(); });
+  const corpo = h('div.corpo', null, vuoto, g.nodo, h('div.opzioni', null, h('div', null, aspetto, nota), pagina)), main = h('main.schermo', null, testata('Foto in PDF', 'Appunti e fogli in un PDF solo'), corpo, fondo);
   main.chiudi = g.chiudi;
 
-  function vedi() { const n = g.voci.length; vuoto.hidden = n > 0; g.nodo.hidden = corpo.lastChild.hidden = fondo.hidden = !n; }
+  function vedi() { const n = g.voci.length; vuoto.hidden = n > 0; g.nodo.hidden = corpo.lastChild.hidden = fondo.hidden = !n; ricorda(); }
+  /** Uscendo per sbaglio le foto non si perdono: si ritrovano finché l'app resta aperta. */
+  function ricorda() { const foto = g.voci.map((x) => ({ file: x.file, giro: x.giro })); if (foto.length) bozze.set('foto-pdf', { foto, scan, foglio }); else bozze.delete('foto-pdf'); }
   async function altre() { metti(await scegli(IMG, true)); }
   function metti(f) {
     const buone = f.filter(eImmagine);
     if (buone.length < f.length) avviso('Qui vanno solo le foto: gli altri file li ho lasciati fuori.', true);
-    g.aggiungi(buone.map((file) => ({ file, nome: (i) => `Foto ${i + 1}`, dipingi: () => anteprima(file) })));
+    mettiVoci(buone.map((file) => ({ file })));
   }
+  const ritocco = () => (scan === 'scan' ? scansiona : undefined);
+  const mettiVoci = (v) => g.aggiungi(v.map(({ file, giro }) => ({ file, giro, nome: (i) => `Foto ${i + 1}`, dipingi: () => anteprima(file), grande: () => grande(file, ritocco()) })));
   /** Il foglio come verrà nel PDF, in piccolo. */
   async function anteprima(f) {
     const i = await apriImmagine(f), [c, x] = suTela(i, 480);
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
-    if (scan === 'scan') scansiona(c, x);
+    ritocco()?.(c, x);
     const b = await inBlob(c, 'image/jpeg', 0.8);
     libera(c);
     return b;
@@ -44,11 +51,13 @@ function fotoPdf() {
   async function crea() {
     const v = g.voci.map((x) => ({ file: x.file, giro: x.giro }));
     corpo.inert = true;
-    const r = await lavora(fondo, async (l) => { const p = await pdf(); return p.nuovo(await p.daFoto(v, scan === 'scan', l), `Appunti ${oggi()}.pdf`); });
+    const r = await lavora(fondo, async (l) => { const p = await pdf(); return p.nuovo(await p.daFoto(v, { scan: scan === 'scan', intera: foglio === 'foto' }, l), `Appunti ${oggi()}.pdf`); });
     corpo.inert = false;
-    if (r && main.isConnected) { g.chiudi(); risultato(main, 'Foto in PDF', { file: [r], nota: quanti(v.length, 'pagina', 'pagine') }, () => porta([], 'foto-pdf')); }
+    if (r && main.isConnected) { g.chiudi(); bozze.delete('foto-pdf'); risultato(main, 'Foto in PDF', { file: [r], nota: quanti(v.length, 'pagina', 'pagine') }, () => porta([], 'foto-pdf')); }
   }
-  metti(prendi());
+  if (prima) mettiVoci(prima.foto);
+  const portate = prendi();
+  if (portate.length) metti(portate); else if (prima) avviso('Ho ritrovato le tue foto');
   vedi();
   return main;
 }
@@ -98,7 +107,7 @@ function password() {
       const p = await pdf(), file = [], pw = c.input.value;
       for (const [i, f] of s.file.entries()) { await l.avanza(i / s.file.length, f.name); file.push(await (modo === 'metti' ? p.proteggi : p.sblocca)(f, pw)); }
       c.input.value = '';
-      return { file, nota: modo === 'metti' ? 'Prova ad aprirlo prima di mandarlo.' : 'Adesso si apre senza password.' };
+      return { file, chiuso: modo === 'metti', nota: modo === 'metti' ? 'Prova ad aprirlo prima di mandarlo.' : 'Adesso si apre senza password.' };
     },
   });
   return m;
@@ -126,7 +135,7 @@ function pagine() {
       if (!main.isConnected) return d.loadingTask.destroy();
       f = x; doc = d;
       vuoto.hidden = true; g.nodo.hidden = fondo.hidden = false;
-      g.aggiungi(Array.from({ length: d.numPages }, (_, n) => ({ n, nome: (i) => `Pagina ${i + 1}${n !== i ? `, era la ${n + 1}` : ''}`, dipingi: async () => { const [c] = await L.disegna(d, n + 1, 480), b = await inBlob(c, 'image/jpeg', 0.8); libera(c); return b; } })));
+      g.aggiungi(Array.from({ length: d.numPages }, (_, n) => ({ n, nome: (i) => `Pagina ${i + 1}${n !== i ? `, era la ${n + 1}` : ''}`, dipingi: async () => { const [c] = await L.disegna(d, n + 1, 480), b = await inBlob(c, 'image/jpeg', 0.8); libera(c); return b; }, grande: () => paginaGrande(L, d, n + 1) })));
     } catch (e) { avviso(e instanceof Detto ? e.message : 'Non riesco ad aprire questo PDF.', true); } finally { vuoto.removeAttribute('aria-busy'); }
   }
   async function salva(scelte, come) {

@@ -1,11 +1,14 @@
 // La forma comune degli strumenti: file scelti, opzioni, un pulsante in basso, il risultato.
 import { icona } from './icone.js';
 import { trascina } from './trascina.js';
+import { guarda } from './guarda.js';
 import { Annullato, Detto, avviso, bottone, campo, h, lavoro, tasto } from './parti.js';
-import { apriImmagine, condividi, copia, eImmagine, inBlob, libera, peso, quanti, scegli, tela } from './file.js';
+import { apriImmagine, condividi, copia, eImmagine, ePdf, inBlob, libera, peso, quanti, scegli, tela } from './file.js';
 
 const vai = (p) => { location.hash = p; };
 let inMano = [];
+/** Lavori lasciati a metà, per nome dello strumento: chi esce per sbaglio li ritrova. */
+export const bozze = new Map();
 /** Passa dei file alla schermata successiva. */
 export const porta = (file, dove) => { inMano = file; if (location.hash === '#/' + dove) dispatchEvent(new HashChangeEvent('hashchange')); else vai('/' + dove); };
 export const prendi = () => { const f = inMano; inMano = []; return f; };
@@ -43,7 +46,12 @@ function miniatura(f, posto) {
     posto.replaceChildren(h('img', { src: u, alt: '', onload: () => URL.revokeObjectURL(u) }));
   }).catch(() => {});
 }
-const segno = (f) => { const s = h('span.segno', null, icona(eImmagine(f) ? 'immagine' : 'file')); if (eImmagine(f)) miniatura(f, s); return s; };
+/** La miniatura di un file: toccandola si vede intero. */
+function segno(f) {
+  const vede = eImmagine(f) || ePdf(f), s = h(vede ? 'button.segno' : 'span.segno', vede ? { type: 'button', 'aria-label': `Guarda ${f.name}`, onclick: () => guarda(f) } : null, icona(eImmagine(f) ? 'immagine' : 'file'));
+  if (eImmagine(f)) miniatura(f, s);
+  return s;
+}
 
 /** L'elenco dei file, con le frecce quando l'ordine conta. */
 export function elenco(stato, { ordina, cambia }) {
@@ -77,7 +85,7 @@ export function elenco(stato, { ordina, cambia }) {
  * (true oppure il perché no), `fai(stato, lavoro)` restituisce { file, nota } o { testo, nome }.
  */
 export function strumento({ titolo, sotto, accetta, va, invito, molti = true, ordina, opzioni, azione, ico, pronto = () => true, fai, annulla }) {
-  const stato = { file: [] };
+  const stato = { file: (ordina && bozze.get(titolo)) || [] }, ritrovati = stato.file.length;
   const vuoto = h('button.scegli', { type: 'button', onclick: () => prendine() }, h('span.tondo', null, icona(ico, 26)), h('b', null, invito), h('small', null, 'Resta tutto sul tuo telefono'));
   const lista = elenco(stato, { ordina, cambia: aggiorna });
   const altri = bottone('Aggiungi', 'piu', () => prendine());
@@ -97,6 +105,7 @@ export function strumento({ titolo, sotto, accetta, va, invito, molti = true, or
   function aggiorna() {
     const n = stato.file.length, p = pronto(stato);
     vuoto.hidden = n > 0; altri.hidden = !n || !molti; pannello.hidden = !n; fondo.hidden = !n;
+    if (ordina) { if (n) bozze.set(titolo, stato.file); else bozze.delete(titolo); }
     lista.aggiorna();
     via.disabled = p !== true;
     const t = p === true ? '' : p;
@@ -104,17 +113,20 @@ export function strumento({ titolo, sotto, accetta, va, invito, molti = true, or
   }
   async function parti() {
     const r = await lavora(fondo, (l) => fai(stato, l), annulla);
+    if (r) bozze.delete(titolo);
     if (r && main.isConnected) risultato(main, titolo, r, () => { main.replaceChildren(testata(titolo, sotto), corpo, fondo); fondo.replaceChildren(perche, via); stato.file = []; aggiorna(); });
   }
   pannello.append(...(opzioni?.(stato, aggiorna) ?? []));
-  metti(prendi());
+  const portati = prendi();
+  metti(portati);
+  if (ritrovati && !portati.length) avviso('Ho ritrovato i tuoi file');
   aggiorna();
   return main;
 }
 
 const PULITO = /[\\/:*?"<>|\u0000-\u001f]/g;
 /** La schermata finale: i file pronti da condividere o salvare, oppure il testo da copiare. */
-export function risultato(main, titolo, { file = [], testo, nome, nota }, daCapo) {
+export function risultato(main, titolo, { file = [], testo, nome, nota, chiuso }, daCapo) {
   const pezzi = [h('div.fatto', { role: 'status' }, h('span.tondo', null, icona('fatto', 26)), h('b', null, file.length || testo ? 'Fatto' : 'Niente da fare'), nota && h('p', null, nota))];
   const fondo = h('div.fondo');
   if (testo !== undefined) {
@@ -130,6 +142,7 @@ export function risultato(main, titolo, { file = [], testo, nome, nota }, daCapo
       const c = campo('Nome', { value: base, enterkeyhint: 'done', onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }, peso(file[0].size));
       c.input.onchange = () => { const n = c.input.value.replace(PULITO, ' ').replace(/\s+/g, ' ').trim() || base; c.input.value = n; pronti = [new File([file[0]], n + (coda ?? ''), { type: file[0].type })]; };
       pezzi.push(c.nodo);
+      if (eImmagine(file[0]) || (ePdf(file[0]) && !chiuso)) pezzi.push(bottone(ePdf(file[0]) ? 'Guarda il PDF' : 'Guarda l\'immagine', 'occhio', () => guarda(file[0])));
     } else {
       pezzi.push(h('p.nota', null, `${quanti(file.length, 'file', 'file')}, ${peso(file.reduce((s, f) => s + f.size, 0))} in tutto`),
         h('ul.elenco', null, file.slice(0, 60).map((f) => h('li', null, segno(f), h('span.testi', null, h('b', null, f.name), h('small', null, peso(f.size))), tasto(`Condividi ${f.name}`, 'condividi', () => condividi([f]))))),
