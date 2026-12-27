@@ -125,12 +125,14 @@ export function strumento({ titolo, sotto, accetta, va, invito, molti = true, or
 }
 
 const PULITO = /[\\/:*?"<>|\u0000-\u001f]/g;
-/** La schermata finale: i file pronti da condividere o salvare, oppure il testo da copiare. */
-export function risultato(main, titolo, { file = [], testo, nome, nota, chiuso }, daCapo) {
-  const pezzi = [h('div.fatto', { role: 'status' }, h('span.tondo', null, icona('fatto', 26)), h('b', null, file.length || testo ? 'Fatto' : 'Niente da fare'), nota && h('p', null, nota))];
+/** La schermata finale: i file pronti da condividere o salvare, oppure il testo da copiare. `sopra` prende il posto di "Fatto". */
+export function risultato(main, titolo, { file = [], testo, nome, nota, chiuso, sopra }, daCapo) {
+  const pezzi = sopra?.filter(Boolean) ?? [h('div.fatto', { role: 'status' }, h('span.tondo', null, icona('fatto', 26)), h('b', null, file.length || testo ? 'Fatto' : 'Niente da fare'), nota && h('p', null, nota))];
   const fondo = h('div.fondo');
+  let area;
   if (testo !== undefined) {
     const t = campo('Testo', { area: true, value: testo, rows: 14, spellcheck: 'true', autocapitalize: 'sentences' });
+    area = t.input;
     pezzi.push(t.nodo);
     const comeFile = () => [new File([t.input.value], nome, { type: 'text/plain' })];
     fondo.append(bottone('Copia', 'copia', async () => { if (await copia(t.input.value)) avviso('Copiato'); else { t.input.select(); avviso('Tieni premuto sul testo per copiarlo', true); } }, { principale: true }),
@@ -155,4 +157,5 @@ export function risultato(main, titolo, { file = [], testo, nome, nota, chiuso }
   main.replaceChildren(testata(titolo), h('div.corpo', null, pezzi), fondo);
   scrollTo(0, 0);
   main.querySelector('h1').focus({ preventScroll: true });
+  return area;
 }

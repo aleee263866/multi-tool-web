@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<!-- L'unica pagina che esce su internet, e solo verso YouTube. L'app la apre isolata (iframe sandbox): riceve l'id di un
+     video e basta, non vede i file né il resto dell'app. L'isolamento serve anche a YouTube, che risponde solo a pagine senza origine. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '__FIRMA__'; connect-src https://www.youtube.com">
+<meta name="referrer" content="no-referrer">
+<title>YouTube</title>
+</head>
+<body><script>__CODICE__</script></body>
+</html>

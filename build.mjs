@@ -17,6 +17,11 @@ await build({ ...base, entryPoints: [join(qui, 'src/avvio.js')], outdir: out, fo
 await build({ ...base, entryPoints: [join(qui, 'src/stile.css')], outdir: out });
 await cp(join(qui, 'src/index.html'), join(out, 'index.html'));
 
+// La pagina che parla con YouTube: un file solo, e il browser esegue unicamente questo codice (ne controlla la firma)
+const cornice = (await build({ ...base, entryPoints: [join(qui, 'src/cornice.js')], write: false, format: 'iife' })).outputFiles[0].text.trim();
+if (cornice.includes('</')) throw new Error('cornice.js non può stare dentro una pagina');
+await writeFile(join(out, 'youtube.html'), (await readFile(join(qui, 'src/youtube.html'), 'utf8')).replace('__FIRMA__', `sha256-${createHash('sha256').update(cornice).digest('base64')}`).replace('__CODICE__', () => cornice));
+
 // Lettura dei PDF
 await mkdir(join(out, 'pdf'));
 await cp(join(mod, 'pdfjs-dist/legacy/build/pdf.worker.min.mjs'), join(out, 'pdf/worker.js'));

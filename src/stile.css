@@ -10,7 +10,7 @@ h1:focus { outline: none; }
 h2 { font-size: .9375rem; font-weight: 600; color: var(--muted); }
 b { font-weight: 600; }
 small, .nota { font-size: .9375rem; color: var(--muted); }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 button, a, label { touch-action: manipulation; }
 a { color: var(--acc-text); }
 svg { flex: none; display: block; }
@@ -93,6 +93,8 @@ legend, .campo label { padding: 0; font-weight: 500; margin-block-end: .375rem; 
 .voci :focus-visible + span { outline: 3px solid var(--acc-text); outline-offset: 1px; }
 .campo { position: relative; }
 .campo input, .campo textarea { display: block; inline-size: 100%; min-block-size: 3rem; padding: .625rem .875rem; background: var(--card); border: 1px solid color-mix(in srgb, var(--muted) 70%, var(--line)); border-radius: .75rem; resize: vertical; }
+.campo select { display: block; inline-size: 100%; min-block-size: 3rem; padding: .625rem .875rem; background: var(--card); border: 1px solid color-mix(in srgb, var(--muted) 70%, var(--line)); border-radius: .75rem; }
+.video b { overflow-wrap: anywhere; }
 .campo ::placeholder { color: var(--muted); opacity: 1; }
 .campo .nota { margin-block-start: .375rem; }
 .conTasto input { padding-inline-end: 3.25rem; }

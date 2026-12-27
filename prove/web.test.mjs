@@ -8,9 +8,14 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { servi } from '../servi.mjs';
 import { COLORI, contrasto, tavolozza } from '../src/tema.js';
+import { capoversi, idVideo, inTesto, lingue, nomeLingua } from '../src/trascrizione.js';
 
 const motore = process.env.BROWSER ?? 'chromium', { defaultBrowserType, ...iphone } = playwright.devices['iPhone 14'];
 const campioni = import.meta.dirname;
+// Com'è fatto davvero il formato di YouTube: righe che si accavallano, a capo a parte, rumori tra parentesi
+const AUTOMATICI = { events: [{ tStartMs: 0, dDurationMs: 90000, id: 1 }, { tStartMs: 160, dDurationMs: 4000, segs: [{ utf8: '[Musica]' }] },
+  { tStartMs: 1000, dDurationMs: 5000, segs: [{ utf8: 'ciao', acAsrConf: 0 }, { utf8: ' a', tOffsetMs: 300 }, { utf8: ' "tutti"', tOffsetMs: 500 }] }, { tStartMs: 2990, dDurationMs: 2000, aAppend: 1, segs: [{ utf8: '\n' }] },
+  { tStartMs: 3000, dDurationMs: 4000, segs: [{ utf8: 'perché' }, { utf8: ' [ __ ]', tOffsetMs: 200 }, { utf8: ' oggi', tOffsetMs: 400 }] }, { tStartMs: 65000, dDurationMs: 4000, segs: [{ utf8: '>> altra' }, { utf8: ' voce', tOffsetMs: 400 }] }] };
 let sito, browser, ctx, p, fuori;
 before(async () => { sito = await servi(); browser = await playwright[motore].launch(); });
 after(async () => { await browser?.close(); sito?.chiudi(); });
@@ -147,6 +152,7 @@ test('l\'anteprima mostra la foto intera, la gira, la ingrandisce e la toglie', 
   await tasto('Foto 1').click();
   const v = p.getByRole('dialog', { name: 'Anteprima' }), img = v.locator('img'), pronta = (w) => p.waitForFunction((w) => { const c = document.querySelector('.campoVisivo'); return !c.hasAttribute('aria-busy') && c.querySelector('img').naturalWidth === w; }, w);
   await pronta(1500);
+  await v.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished))); // mentre si apre è un po' più piccola: misurarla ora darebbe un quadro sbagliato
   const campo = await v.locator('.campoVisivo').boundingBox(), dentro = async () => { await p.waitForTimeout(300); const b = await img.boundingBox(); return b.x >= campo.x - 1 && b.y >= campo.y - 1 && b.x + b.width <= campo.x + campo.width + 1 && b.y + b.height <= campo.y + campo.height + 1 && (Math.abs(b.width - campo.width) < 2 || Math.abs(b.height - campo.height) < 2); };
   assert.ok(await dentro(), 'riempie lo schermo senza uscirne');
   await v.getByRole('button', { name: 'Gira' }).click();
@@ -305,6 +311,69 @@ test('il testo si legge dalle foto, dai PDF e dalle scansioni', { timeout: 24000
   assert.ok(somiglia(t) > 0.85, `${somiglia(t)}: ${t}`);
   assert.match(t, /Questa pagina ha gia il suo testo$/);
   assert.deepEqual(fuori, []);
+});
+
+test('le trascrizioni: link, lingue e capoversi', () => {
+  for (const u of ['https://youtu.be/dQw4w9WgXcQ?si=abc', 'guarda https://www.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ&t=3s bello', 'm.youtube.com/shorts/dQw4w9WgXcQ', 'https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=x', 'https://www.youtube.com/live/dQw4w9WgXcQ']) assert.equal(idVideo(u), 'dQw4w9WgXcQ', u);
+  for (const u of ['', 'https://vimeo.com/12345678901', 'https://www.youtube.com/@canale', 'https://youtu.be/corto']) assert.equal(idVideo(u), null, u);
+  const t = (lingua, auto = false) => ({ lingua, auto }), scelte = (v, voce) => lingue(v, voce).map((l) => l.lingua + (l.auto ? '*' : '') + (l.originale ? '!' : ''));
+  assert.deepEqual(scelte([t('en-US', true), t('it', true)], 'it'), ['it*!', 'en-US*']); // doppiato: vale la voce originale
+  assert.deepEqual(scelte([t('en-US', true), t('it', true)]), ['it*!', 'en-US*']);
+  assert.deepEqual(scelte([t('ar'), t('en'), t('en', true), t('it')], 'en-US'), ['en!', 'it', 'ar']);
+  assert.deepEqual(scelte([t('it'), t('en', true)], 'en'), ['en*!', 'it']); // una traduzione non è quello che si dice
+  assert.deepEqual(scelte([t('de'), t('en')], 'ja'), ['en', 'de']);
+  assert.deepEqual(scelte([], 'it'), []);
+  assert.deepEqual([nomeLingua('it'), nomeLingua('en-nP7-2PuUl7o')], ['Italiano', 'Inglese']);
+  assert.equal(inTesto(capoversi(AUTOMATICI, true), true), '[0:01] ciao a "tutti" perché [ __ ] oggi\n\n[1:05] altra voce');
+  const righe = (...v) => ({ events: v.map(([tStartMs, dDurationMs, utf8]) => ({ tStartMs, dDurationMs, segs: [{ utf8 }] })) });
+  assert.equal(inTesto(capoversi(righe([0, 2000, 'Prima riga\nseconda'], [2000, 2000, 'Prima riga\nseconda'], [4000, 1000, 'e [ride] fine.']))), 'Prima riga seconda e [ride] fine.');
+  assert.equal(inTesto(capoversi(righe([0, 900, '[♪♪♪]'], [1000, 900, '♪ Prima ♪\n♪ seconda ♪']))), 'Prima seconda');
+  assert.equal(inTesto(capoversi(righe([0, 1, '你好'], [1, 1, '世界']))), '你好世界');
+  const lungo = capoversi({ events: Array.from({ length: 250 }, (_, i) => ({ tStartMs: i * 2400, segs: Array.from({ length: 8 }, (_, k) => ({ utf8: ` p${i * 8 + k}`, tOffsetMs: k * 300 })) })) }, true);
+  assert.ok(lungo.every((c) => c.testo.length < 1200));
+  assert.equal(lungo.flatMap((c) => c.testo.split(' ')).length, 2000);
+  assert.deepEqual(capoversi({}, true), []);
+});
+
+test('un video di YouTube diventa testo, da una pagina che non vede altro', async () => {
+  await apri('youtube');
+  const chieste = [];
+  let stato = { status: 'OK' };
+  await ctx.route('https://www.youtube.com/**', async (r) => {
+    const q = r.request(), u = new URL(q.url());
+    chieste.push({ via: u.pathname, da: (await q.allHeaders()).origin, tipo: q.headers()['content-type'], corpo: q.postData() });
+    const json = u.pathname === '/youtubei/v1/player' ? { playabilityStatus: stato, videoDetails: { title: 'Le cellule: vita/morte', author: 'Studia' }, captions: stato.status === 'OK' ? { playerCaptionsTracklistRenderer: { defaultAudioTrackIndex: 1, audioTracks: [{ audioTrackId: 'en-US.10' }, { audioTrackId: 'it.4' }], captionTracks: [{ languageCode: 'en-US', kind: 'asr', baseUrl: 'https://www.youtube.com/api/timedtext?v=x&lang=en&fmt=srv3' }, { languageCode: 'it', kind: 'asr', baseUrl: 'https://www.youtube.com/api/timedtext?v=x&lang=it' }] } } : undefined }
+      : u.searchParams.get('fmt') !== 'json3' ? {} : u.searchParams.get('lang') === 'it' ? AUTOMATICI : { events: [{ tStartMs: 0, segs: [{ utf8: 'hello <b>all</b>' }] }] };
+    await r.fulfill({ json, headers: { 'access-control-allow-origin': 'null' } }); // come YouTube: solo a pagine senza origine
+  });
+  const via = tasto('Trascrivi il video'), link = p.getByLabel('Link del video');
+  assert.ok(await via.isDisabled());
+  await link.fill('https://youtu.be/dQw4w9WgXcQ?si=segreto');
+  await via.click();
+  const area = p.getByLabel('Testo', { exact: true });
+  await area.waitFor();
+  assert.equal(await area.inputValue(), 'ciao a "tutti" perché [ __ ] oggi\n\naltra voce');
+  assert.deepEqual(chieste.map((c) => [c.via, c.da]), [['/youtubei/v1/player', 'null'], ['/api/timedtext', 'null']]);
+  assert.match(chieste[0].tipo, /^text\/plain/);
+  assert.ok(!/segreto|127\.0/.test(chieste[0].corpo));
+  await p.getByText('Con i minuti').click();
+  assert.match(await area.inputValue(), /^\[0:01\] ciao[^]*\[1:05\] altra voce$/);
+  await p.getByLabel('Lingua').selectOption('1');
+  await p.waitForFunction(() => document.querySelector('textarea').value === '[0:00] hello <b>all</b>');
+  await tasto('Indietro').click();
+  await p.getByRole('link', { name: 'YouTube' }).click(); // si ritrova
+  const f = await salva('Condividi');
+  assert.equal(f.nome, 'Le cellule vita morte.txt');
+  assert.equal(f.dati.toString(), 'hello <b>all</b>');
+  await tasto('Ricomincia').click();
+  stato = { status: 'LOGIN_REQUIRED', reason: 'Accedi per confermare di non essere un bot' };
+  await link.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await via.click();
+  await p.getByText(/non si fida di questa rete/).waitFor();
+  assert.equal(await p.locator('iframe').count(), 0);
+  assert.ok(fuori.every((x) => x.startsWith('https://www.youtube.com/')), String(fuori));
+  // La pagina dell'app da sola non può uscire, nemmeno verso YouTube
+  assert.equal(await p.evaluate(() => fetch('https://www.youtube.com/').then(() => 'esce', () => 'chiusa')), 'chiusa');
 });
 
 test('le immagini cambiano formato e grandezza', async () => {
