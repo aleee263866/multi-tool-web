@@ -3,6 +3,7 @@ import { Annullato, Detto, avviso, bottone, campo, h, interruttore } from './par
 import { bozze, lavora, risultato, testata } from './schermate.js';
 import { capoversi, idVideo, inTesto, lingue, nomeLingua } from './trascrizione.js';
 
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const TITOLO = 'YouTube', SOTTO = 'Il testo di quello che dicono in un video';
 
 /** Apre la pagina isolata che parla con YouTube e le fa una domanda; `fermo(f)` riceve come interromperla. */
@@ -37,15 +38,16 @@ function perche({ stato, perche: p }) {
 export function youtube() {
   let ferma, v = bozze.get(TITOLO) ?? null, minuti = false;
   const annulla = () => ferma?.(), attesa = (f) => { ferma = f; };
-  const c = campo('Link del video', { type: 'url', inputmode: 'url', enterkeyhint: 'go', placeholder: 'https://youtu.be/...', oninput: segna, onkeydown: (e) => { if (e.key === 'Enter') { e.target.blur(); if (!via.disabled) parti(); } } }, 'Nell\'app di YouTube: Condividi, poi Copia link.');
+  const c = campo('Link del video', { type: 'url', inputmode: 'url', enterkeyhint: 'go', placeholder: 'https://youtu.be/...', oninput: segna, onpaste: () => setTimeout(() => { if (!via.disabled) { c.input.blur(); parti(); } }), onkeydown: (e) => { if (e.key === 'Enter') { e.target.blur(); if (!via.disabled) parti(); } } }, 'Nell\'app di YouTube: Condividi, poi Copia link.');
   const via = bottone('Trascrivi il video', 'sottotitoli', parti, { principale: true }), fondo = h('div.fondo', null, via);
-  const incolla = navigator.clipboard?.readText && bottone('Incolla', 'incolla', async () => {
+  const incolla = navigator.clipboard?.readText && bottone('Usa il link copiato', 'incolla', async () => {
     let t = '';
-    try { t = await navigator.clipboard.readText(); } catch { return c.input.focus(); } // chi non dà il permesso incolla a mano
+    try { t = await navigator.clipboard.readText(); } catch { return avviso(iphone ? 'Quando esce la nuvoletta Incolla, tocca anche quella.' : 'Non posso leggere gli appunti: incolla il link nella casella.', true); }
     if (!idVideo(t)) return avviso('Negli appunti non c\'è un link di YouTube.', true);
     c.input.value = t.trim(); segna(); parti();
   });
-  const corpo = h('div.corpo', null, c.nodo, incolla, h('p.nota', null, 'Prendo i sottotitoli scritti dall\'autore. Se non ci sono, quelli automatici di YouTube ripuliti.'));
+  // La nuvoletta è la conferma di iOS: un sito non può evitarla, quindi la si annuncia
+  const corpo = h('div.corpo', null, c.nodo, incolla && h('div.campo', null, incolla, iphone && h('p.nota', null, 'L\'iPhone chiede conferma: tocca anche la nuvoletta Incolla.')), h('p.nota', null, 'Prendo i sottotitoli scritti dall\'autore. Se non ci sono, quelli automatici di YouTube ripuliti.'));
   const main = h('main.schermo', null, testata(TITOLO, SOTTO), corpo, fondo);
   function segna() { via.disabled = !idVideo(c.input.value); }
 
