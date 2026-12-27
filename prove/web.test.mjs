@@ -378,6 +378,18 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   await p.evaluate(() => { navigator.clipboard.readText = async () => 'https://youtu.be/dQw4w9WgXcQ'; });
   await tasto('Usa il link copiato').click();
   await area.waitFor();
+  // Dal Comando Rapido: il link è nell'indirizzo, parte da solo e l'indirizzo torna pulito
+  await tasto('Ricomincia').click();
+  await p.goto(`${sito.url}#/youtube/https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=x`);
+  await area.waitFor();
+  assert.equal(new URL(p.url()).hash, '#/youtube');
+  await p.goto('about:blank');
+  await p.goto(`${sito.url}#/youtube/${encodeURIComponent('https://youtu.be/dQw4w9WgXcQ?si=x')}`);
+  await area.waitFor();
+  await tasto('Indietro').click();
+  await p.getByRole('link', { name: 'YouTube' }).waitFor();
+  await p.goto(`${sito.url}#/youtube/https://example.com/`);
+  await p.getByText('Questo non è un link di YouTube.').waitFor();
   assert.equal(await p.locator('iframe').count(), 0);
   assert.ok(fuori.every((x) => x.startsWith('https://www.youtube.com/')), String(fuori));
   // La pagina dell'app da sola non può uscire, nemmeno verso YouTube

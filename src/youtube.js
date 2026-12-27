@@ -35,8 +35,9 @@ function perche({ stato, perche: p }) {
   return p ? `YouTube dice: ${p}` : 'YouTube non mi ha fatto leggere questo video. Riprova più tardi.';
 }
 
-export function youtube() {
-  let ferma, v = bozze.get(TITOLO) ?? null, minuti = false;
+/** `link`: arriva da fuori, dal Comando Rapido, e si trascrive subito. */
+export function youtube(link) {
+  let ferma, v = link ? null : bozze.get(TITOLO) ?? null, minuti = false;
   const annulla = () => ferma?.(), attesa = (f) => { ferma = f; };
   const c = campo('Link del video', { type: 'url', inputmode: 'url', enterkeyhint: 'go', placeholder: 'https://youtu.be/...', oninput: segna, onpaste: () => setTimeout(() => { if (!via.disabled) { c.input.blur(); parti(); } }), onkeydown: (e) => { if (e.key === 'Enter') { e.target.blur(); if (!via.disabled) parti(); } } }, 'Nell\'app di YouTube: Condividi, poi Copia link.');
   const via = bottone('Trascrivi il video', 'sottotitoli', parti, { principale: true }), fondo = h('div.fondo', null, via);
@@ -94,8 +95,10 @@ export function youtube() {
     }
     riempi();
   }
+  if (link) c.input.value = link;
   segna();
   if (v) mostra();
+  else if (link) { if (via.disabled) avviso('Questo non è un link di YouTube.', true); else parti(); }
   main.chiudi = annulla;
   return main;
 }

@@ -76,13 +76,21 @@ function impostazioni() {
 
 let profondo = 0, prima;
 function mostra() {
-  const k = location.hash.replace(/^#\/?/, ''), nuova = !history.state;
+  let k = location.hash.replace(/^#\/?/, ''), link;
+  // #/youtube/<link del video>: così lo apre il Comando Rapido dell'iPhone. Il link si toglie subito, o ricaricando ripartirebbe
+  if (k.startsWith('youtube/')) {
+    link = k.slice(8);
+    try { link = decodeURIComponent(link); } catch { /* era già in chiaro */ }
+    k = 'youtube';
+    history.replaceState(history.state, '', '#/youtube');
+  }
+  const nuova = !history.state;
   if (nuova) history.replaceState({ dentro: k !== '' && profondo > 0, n: profondo }, '');
   const n = history.state.n ?? 0, verso = n >= (prima ?? 0) ? 'avanti' : 'indietro';
   prima = n; profondo = n + 1;
   document.querySelector('dialog[open]')?.close();
   app.firstChild?.chiudi?.();
-  const s = k === '' ? home() : k === 'file' ? conFile() : k === 'impostazioni' ? impostazioni() : Object.hasOwn(STRUMENTI, k) ? STRUMENTI[k].apri() : home();
+  const s = k === '' ? home() : k === 'file' ? conFile() : k === 'impostazioni' ? impostazioni() : Object.hasOwn(STRUMENTI, k) ? STRUMENTI[k].apri(link) : home();
   s.dataset.verso = app.firstChild ? verso : 'fermo';
   const dentro = !!app.firstChild;
   app.replaceChildren(s);
