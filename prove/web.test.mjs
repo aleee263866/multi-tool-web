@@ -370,6 +370,14 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   await link.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await via.click();
   await p.getByText(/non si fida di questa rete/).waitFor();
+  // Il link copiato parte da solo; se la conferma dell'iPhone viene rifiutata lo si dice
+  stato = { status: 'OK' };
+  await p.evaluate(() => { navigator.clipboard.readText = async () => { throw new DOMException('', 'NotAllowedError'); }; });
+  await tasto('Usa il link copiato').click();
+  await p.getByText('Quando esce la nuvoletta Incolla, tocca anche quella.').waitFor();
+  await p.evaluate(() => { navigator.clipboard.readText = async () => 'https://youtu.be/dQw4w9WgXcQ'; });
+  await tasto('Usa il link copiato').click();
+  await area.waitFor();
   assert.equal(await p.locator('iframe').count(), 0);
   assert.ok(fuori.every((x) => x.startsWith('https://www.youtube.com/')), String(fuori));
   // La pagina dell'app da sola non può uscire, nemmeno verso YouTube
