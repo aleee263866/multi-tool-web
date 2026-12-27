@@ -152,6 +152,7 @@ test('l\'anteprima mostra la foto intera, la gira, la ingrandisce e la toglie', 
   await tasto('Foto 1').click();
   const v = p.getByRole('dialog', { name: 'Anteprima' }), img = v.locator('img'), pronta = (w) => p.waitForFunction((w) => { const c = document.querySelector('.campoVisivo'); return !c.hasAttribute('aria-busy') && c.querySelector('img').naturalWidth === w; }, w);
   await pronta(1500);
+  await v.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished))); // mentre si apre è un po' più piccola: misurarla ora darebbe un quadro sbagliato
   const campo = await v.locator('.campoVisivo').boundingBox(), dentro = async () => { await p.waitForTimeout(300); const b = await img.boundingBox(); return b.x >= campo.x - 1 && b.y >= campo.y - 1 && b.x + b.width <= campo.x + campo.width + 1 && b.y + b.height <= campo.y + campo.height + 1 && (Math.abs(b.width - campo.width) < 2 || Math.abs(b.height - campo.height) < 2); };
   assert.ok(await dentro(), 'riempie lo schermo senza uscirne');
   await v.getByRole('button', { name: 'Gira' }).click();
