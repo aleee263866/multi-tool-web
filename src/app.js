@@ -70,7 +70,7 @@ function impostazioni() {
     h('h2', null, 'Schermata Home'),
     h('div.scheda', null, h('p', null, daHome() ? 'Multi-Tool è già nella schermata Home.' : 'In Safari tocca Condividi, poi "Aggiungi alla schermata Home". L\'icona prende il colore che hai scelto.')),
     h('h2', null, 'I tuoi file'),
-    h('div.scheda', null, h('p', null, 'Foto e PDF restano sul telefono: il lavoro lo fa lui, e questa pagina non può mandarli da nessuna parte. Dopo la prima volta funziona anche senza internet.')),
+    h('div.scheda', null, h('p', null, 'Foto e PDF restano sul telefono: il lavoro lo fa lui, e questa pagina non può mandarli da nessuna parte. Dopo la prima volta funziona anche senza internet. Solo le trascrizioni chiedono a YouTube i sottotitoli del video.')),
     h('p.nota', null, h('a', { href: 'LICENZE.txt', target: '_blank' }, 'Licenze dei componenti usati'))));
 }
 

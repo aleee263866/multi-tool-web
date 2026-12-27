@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !u.href.startsWith(qui)) return;
   e.respondWith((async () => {
     const c = await caches.open(u.href.startsWith(qui + 'testo/') ? TESTO : APP);
-    const chiave = e.request.mode === 'navigate' ? qui : e.request;
+    const chiave = e.request.mode === 'navigate' && !u.pathname.endsWith('/youtube.html') ? qui : e.request;
     const gia = await c.match(chiave, { ignoreSearch: true });
     if (gia) return gia;
     const r = await fetch(e.request);

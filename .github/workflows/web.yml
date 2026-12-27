@@ -24,6 +24,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
+      - run: node prove/vero.mjs
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          BROWSER: ${{ matrix.browser }}
       - run: npm run prova
         env:
           BROWSER: ${{ matrix.browser }}

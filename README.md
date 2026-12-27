@@ -3,10 +3,11 @@
 [Multi-Tool](https://github.com/aleee263866/multi-tool) in versione web: si apre da un link e si aggiunge alla schermata Home.
 
 - **PDF:** foto in PDF, unisci, pagine (riordina, gira, togli), dividi, alleggerisci, password
+- **YouTube:** il testo di un video, dai suoi sottotitoli
 - **Utility:** testo da foto e PDF, immagini, codici QR
 - **Colori:** parte dal rosso di Multi-Tool, poi ognuno sceglie il suo, rosa compreso
 
-I file si lavorano sul telefono e non passano da nessun server. Dopo la prima apertura funziona anche senza internet.
+I file si lavorano sul telefono e non passano da nessun server. Solo le trascrizioni parlano con YouTube, da una pagina isolata (`src/youtube.html`) che non vede altro che il link. Dopo la prima apertura funziona anche senza internet.
 
 ## Com'è fatta
 
