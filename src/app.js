@@ -13,10 +13,21 @@ const daHome = () => navigator.standalone || matchMedia('(display-mode: standalo
 const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const ricorda = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 
+/** Sette tocchi di fila sul logo e succede qualcosa (sorpresa.js). */
+function tocca() {
+  let n = 0, prima = 0;
+  return (e) => {
+    if (e.target.closest('a')) return;
+    n = e.timeStamp - prima < 600 ? n + 1 : 1; prima = e.timeStamp;
+    if (n > 3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) e.currentTarget.querySelector('svg').animate([{ transform: 'none' }, { transform: `rotate(${n % 2 ? 14 : -14}deg) scale(1.12)` }, { transform: 'none' }], 180);
+    if (n === 7) { n = 0; const s = e.currentTarget.parentNode; import('./sorpresa.js').then((m) => m.sorpresa(s)).catch(console.warn); }
+  };
+}
+
 function home() {
   const gruppi = Map.groupBy ? Map.groupBy(Object.entries(STRUMENTI), ([, s]) => s.gruppo) : Object.entries(STRUMENTI).reduce((m, e) => m.set(e[1].gruppo, [...(m.get(e[1].gruppo) ?? []), e]), new Map());
   return h('main.schermo.home', null,
-    h('header.marchio', null, logo(40), h('b', null, 'Multi-Tool'), h('a.tasto', { href: '#/impostazioni', 'aria-label': 'Impostazioni' }, icona('impostazioni', 24))),
+    h('header.marchio', { onclick: tocca() }, logo(40), h('b', null, 'Multi-Tool'), h('a.tasto', { href: '#/impostazioni', 'aria-label': 'Impostazioni' }, icona('impostazioni', 24))),
     h('h1', { tabindex: -1 }, 'Cosa facciamo?'),
     h('div.riquadro', null, h('b', null, 'Parti da una foto o da un PDF'), h('p', null, 'Ti mostro subito cosa ci puoi fare'),
       bottone('Scegli file', 'cartella', async () => { scegliendo = true; const f = await scegli('image/*,application/pdf,.pdf', true); scegliendo = false; if (f.length) porta(f, 'file'); }, { principale: true })),

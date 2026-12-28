@@ -92,6 +92,33 @@ test('la home propone gli strumenti giusti e unisce due PDF nell\'ordine scelto'
   assert.deepEqual(fuori, []);
 });
 
+test('sette tocchi sul logo chiamano Simba, che smonta la home e la rimette a posto', async () => {
+  const spostati = () => p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => /transform:|mask|visibility/.test(e.getAttribute('style') ?? '')).length);
+  const chiama = async () => { for (let i = 0; i < 7; i++) await p.locator('.marchio b').tap(); await p.locator('dialog.simba').waitFor(); };
+  const simba = () => p.getByRole('button', { name: 'Accarezza Simba' });
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await apri('', { reducedMotion });
+    for (let i = 0; i < 6; i++) await p.locator('.marchio b').tap();
+    await p.waitForTimeout(800);
+    assert.equal(await p.locator('dialog.simba').count(), 0);
+    await chiama();
+    await simba().waitFor();
+    assert.ok(await spostati() > 5);
+    for (let i = 0; i < 4; i++) await simba().tap();
+    await p.locator('dialog.simba').waitFor({ state: 'detached' });
+    assert.equal(await spostati(), 0);
+    // Esc a metà: torna tutto subito, e gli strumenti si aprono
+    await chiama();
+    await p.waitForTimeout(700);
+    await p.keyboard.press('Escape');
+    await p.locator('dialog.simba').waitFor({ state: 'detached' });
+    assert.equal(await spostati(), 0);
+    await p.getByRole('link', { name: 'Unisci' }).click();
+    await p.getByRole('heading', { name: 'Unisci' }).waitFor();
+    assert.deepEqual(fuori, []);
+  }
+});
+
 test('le foto diventano pagine A4, dritte o sdraiate', async () => {
   await apri('foto-pdf');
   const file = [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await disegno(1500, 2000, 'image/jpeg') }, { name: 'b.png', mimeType: 'image/png', buffer: await disegno(1600, 900) }];
