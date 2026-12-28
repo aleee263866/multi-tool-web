@@ -82,8 +82,8 @@ function mostra() {
     link = k.slice(8);
     try { link = decodeURIComponent(link); } catch { /* era già in chiaro */ }
     k = 'youtube';
-    history.replaceState(history.state, '', '#/youtube');
   }
+  if (k === 'youtube') { k = 'trascrivi'; history.replaceState(history.state, '', '#/trascrivi'); }
   const nuova = !history.state;
   if (nuova) history.replaceState({ dentro: k !== '' && profondo > 0, n: profondo }, '');
   const n = history.state.n ?? 0, verso = n >= (prima ?? 0) ? 'avanti' : 'indietro';

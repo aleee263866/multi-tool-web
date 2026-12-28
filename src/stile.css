@@ -22,6 +22,7 @@ svg { flex: none; display: block; }
 @keyframes entra { from { opacity: 0; transform: translateX(var(--da)); } }
 @keyframes sale { from { opacity: 0; transform: translateY(.5rem); } }
 .corpo { display: flex; flex-direction: column; gap: 1rem; }
+.corpo[inert] { opacity: .5; }
 
 /* Dalla schermata Home, iOS sfuma quello che sta subito sotto l'orologio: il titolo parte più in basso */
 :root { --aria: .75rem; }
@@ -35,6 +36,7 @@ svg { flex: none; display: block; }
 .riquadro p { color: var(--muted); margin-block: .125rem 1rem; font-size: 1rem; }
 .riquadro .b { margin-inline: auto; padding-inline: 1.75rem; inline-size: auto; }
 .griglia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; margin-block-start: .625rem; }
+.griglia:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* in quattro stanno due per riga, senza buchi */
 .mattonella { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; min-block-size: 5.75rem; padding: .75rem .25rem; background: var(--card); border: 1px solid var(--line); border-radius: .875rem; color: var(--text); text-decoration: none; text-align: center; font-size: clamp(.75rem, 4.1vw, .9375rem); line-height: 1.2; transition: transform .14s, background-color .14s; }
 .mattonella svg { color: var(--acc-text); }
 .invito { display: flex; align-items: center; gap: .75rem; background: var(--acc-soft); border-radius: .875rem; padding: .75rem .25rem .75rem 1rem; font-size: .9375rem; }
@@ -99,6 +101,9 @@ legend, .campo label { padding: 0; font-weight: 500; margin-block-end: .375rem; 
 .campo .nota { margin-block-start: .375rem; }
 .conTasto input { padding-inline-end: 3.25rem; }
 .conTasto .tasto { position: absolute; inset-block-start: 1.9375rem; inset-inline-end: .25rem; }
+
+.oppure { display: flex; align-items: center; gap: .75rem; color: var(--muted); }
+.oppure::before, .oppure::after { content: ""; flex: 1; border-block-start: 1px solid var(--line); }
 
 /* Avanzamento e risultato */
 .lavoro { display: flex; flex-direction: column; gap: .75rem; animation: sale .2s; }
