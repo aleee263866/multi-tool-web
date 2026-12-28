@@ -24,6 +24,8 @@ if (cornice.includes('</')) throw new Error('cornice.js non può stare dentro un
 await writeFile(join(out, 'youtube.html'), (await readFile(join(qui, 'src/youtube.html'), 'utf8')).replace('__FIRMA__', `sha256-${createHash('sha256').update(cornice).digest('base64')}`).replace('__CODICE__', () => cornice));
 
 await cp(join(qui, 'src/simba'), join(out, 'simba'), { recursive: true });
+// L'app per Android, già costruita e firmata (android/costruisci.sh)
+await cp(join(qui, 'android/multi-tool.apk'), join(out, 'multi-tool.apk'));
 
 // Lettura dei PDF
 await mkdir(join(out, 'pdf'));
@@ -58,7 +60,7 @@ await cp(join(qui, 'LICENZE.txt'), join(out, 'LICENZE.txt'));
 
 // Senza internet: l'app e i PDF si scaricano subito, il motore del testo (pesante) al primo uso
 const tutti = (await readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(out.length + 1).replaceAll('\\', '/')).sort();
-const subito = tutti.filter((f) => !/^(testo\/|voce\/|pdf\/(cmaps|standard_fonts|wasm|iccs)\/|LICENZE)/.test(f));
+const subito = tutti.filter((f) => !/^(testo\/|voce\/|multi-tool\.apk|pdf\/(cmaps|standard_fonts|wasm|iccs)\/|LICENZE)/.test(f));
 const firma = async (v) => { const h = createHash('sha256'); for (const f of v) h.update(f).update(await readFile(join(out, f))); return h.digest('hex').slice(0, 12); };
 const sw = (await readFile(join(qui, 'src/sw.js'), 'utf8'))
   .replace('__APP__', await firma(tutti.filter((f) => !/^(testo|voce)\//.test(f))))
