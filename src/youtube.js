@@ -1,11 +1,6 @@
-// Lo strumento YouTube: dal link di un video al testo di quello che dicono.
-import { Annullato, Detto, avviso, bottone, campo, h } from './parti.js';
-import { mostraParlato } from './parlato.js';
-import { bozze, lavora, testata } from './schermate.js';
-import { capoversi, idVideo, lingue } from './trascrizione.js';
-
-const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const TITOLO = 'YouTube', SOTTO = 'Il testo di quello che dicono in un video';
+// Dal link di un video di YouTube al testo di quello che dicono.
+import { Annullato, Detto, h } from './parti.js';
+import { capoversi, lingue } from './trascrizione.js';
 
 /** Apre la pagina isolata che parla con YouTube e le fa una domanda; `fermo(f)` riceve come interromperla. */
 function chiedi(cosa, fermo) {
@@ -36,69 +31,17 @@ function perche({ stato, perche: p }) {
   return p ? `YouTube dice: ${p}` : 'YouTube non mi ha fatto leggere questo video. Riprova più tardi.';
 }
 
-let chiesti = null;
-/**
- * Da chiamare al tocco che apre lo strumento. iOS lascia leggere gli appunti solo con la sua nuvoletta Incolla: farla uscire
- * subito evita di dover toccare prima un pulsante nostro. Un attimo dopo, perché mentre aspetta la risposta la pagina è ferma;
- * entro un secondo Safari la considera ancora chiesta da quel tocco. Se non esce, resta il pulsante.
- */
-export function chiediAppunti() {
-  if (!iphone || !navigator.clipboard?.readText || bozze.has(TITOLO)) return;
-  chiesti = new Promise((ok, no) => setTimeout(() => navigator.clipboard.readText().then(ok, no), 350));
-  chiesti.catch(() => {});
-}
-
-/** `link`: arriva da fuori, dal Comando Rapido, e si trascrive subito. */
-export function youtube(link) {
-  let ferma, v = link ? null : bozze.get(TITOLO) ?? null;
-  const annulla = () => ferma?.(), attesa = (f) => { ferma = f; };
-  const c = campo('Link del video', { type: 'url', inputmode: 'url', enterkeyhint: 'go', placeholder: 'https://youtu.be/...', oninput: segna, onpaste: () => setTimeout(() => { if (!via.disabled) { c.input.blur(); parti(); } }), onkeydown: (e) => { if (e.key === 'Enter') { e.target.blur(); if (!via.disabled) parti(); } } }, 'Nell\'app di YouTube: Condividi, poi Copia link.');
-  // Un pulsante solo: con la casella vuota prende il link copiato, altrimenti usa quello scritto
-  const leggibili = !!navigator.clipboard?.readText;
-  const daCopia = bottone('Incolla e trascrivi', 'incolla', () => usa(navigator.clipboard.readText(), true), { principale: true });
-  const via = bottone('Trascrivi il video', 'sottotitoli', parti, { principale: true }), fondo = h('div.fondo', null, daCopia, via);
-  async function usa(appunti, chiesto) {
-    let t;
-    try { t = await appunti; } catch { if (chiesto) avviso(iphone ? 'Quando esce la nuvoletta Incolla, tocca anche quella.' : 'Non posso leggere gli appunti: incolla il link nella casella.', true); return; }
-    if (!main.isConnected || c.input.value) return;
-    if (!idVideo(t)) return avviso('Non hai copiato un link di YouTube.', true);
-    c.input.value = t.trim(); segna(); parti();
+/** Il video `id` diventa { titolo, sotto, voci, qui, prendi } per la schermata del testo; `fermo(f)` riceve come interromperlo. */
+export async function daYoutube(id, l, fermo) {
+  await l.avanza(0.15, 'Guardo che sottotitoli ha');
+  const d = await chiedi({ video: id }, fermo), voci = lingue(d.tracce, d.voce).map((x) => ({ ...x, nota: x.auto ? 'Sottotitoli automatici di YouTube: qualche parola può essere sbagliata.' : 'Sottotitoli scritti dall\'autore.' }));
+  if (!voci.length) throw new Detto(perche(d));
+  await l.avanza(0.6, 'Scarico il testo');
+  async function prendi(n) {
+    const v = voci[n];
+    if (!v.testo) v.testo = capoversi(await chiedi({ testo: v.url }, fermo), v.auto);
+    if (!v.testo.length) throw new Detto('In questi sottotitoli non ci sono parole.');
   }
-  const corpo = h('div.corpo', null, c.nodo, h('p.nota', null, 'Prendo i sottotitoli scritti dall\'autore. Se non ci sono, quelli automatici di YouTube ripuliti.'));
-  const main = h('main.schermo', null, testata(TITOLO, SOTTO), corpo, fondo);
-  function segna() { const vuota = leggibili && !c.input.value; daCopia.hidden = !vuota; via.hidden = vuota; via.disabled = !idVideo(c.input.value); }
-
-  async function scarica(l, n) {
-    if (!l[n].testo) l[n].testo = capoversi(await chiedi({ testo: l[n].url }, attesa), l[n].auto);
-    if (!l[n].testo.length) throw new Detto('In questi sottotitoli non ci sono parole.');
-  }
-  async function parti() {
-    const id = idVideo(c.input.value);
-    const r = await lavora(fondo, async (l) => {
-      await l.avanza(0.15, 'Guardo che sottotitoli ha');
-      const d = await chiedi({ video: id }, attesa), voci = lingue(d.tracce, d.voce);
-      if (!voci.length) throw new Detto(perche(d));
-      await l.avanza(0.6, 'Scarico il testo');
-      await scarica(voci, 0);
-      return { titolo: d.titolo, sotto: d.canale, voci: voci.map((x) => ({ ...x, nota: x.auto ? 'Sottotitoli automatici di YouTube: qualche parola può essere sbagliata.' : 'Sottotitoli scritti dall\'autore.' })), qui: 0 };
-    }, annulla);
-    if (!r || !main.isConnected) return;
-    v = r;
-    mostra();
-  }
-  function mostra() {
-    mostraParlato(main, TITOLO, v, { prendi: (n) => scarica(v.voci, n), daCapo: () => {
-      v = null; c.input.value = ''; segna();
-      fondo.replaceChildren(daCopia, via);
-      main.replaceChildren(testata(TITOLO, SOTTO), corpo, fondo);
-    } });
-  }
-  if (link) c.input.value = link;
-  segna();
-  if (v) mostra();
-  else if (link) { if (via.disabled) avviso('Questo non è un link di YouTube.', true); else parti(); }
-  else if (chiesti) usa(chiesti);
-  chiesti = null;
-  main.chiudi = annulla;
-  return main;
+  await prendi(0);
+  return { titolo: d.titolo, sotto: d.canale, voci, qui: 0, prendi };
 }

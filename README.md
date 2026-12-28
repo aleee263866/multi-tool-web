@@ -3,8 +3,7 @@
 [Multi-Tool](https://github.com/aleee263866/multi-tool) in versione web: si apre da un link e si aggiunge alla schermata Home.
 
 - **PDF:** foto in PDF, unisci, pagine (riordina, gira, togli), dividi, alleggerisci, password
-- **YouTube:** il testo di un video, dai suoi sottotitoli
-- **Trascrivi:** il parlato di un video o di un audio del telefono, ascoltato sul telefono stesso
+- **Trascrivi:** il testo di un video di YouTube, dai suoi sottotitoli, o di un video o un audio del telefono, ascoltato sul telefono stesso
 - **Utility:** testo da foto e PDF, immagini, codici QR
 - **Colori:** parte dal rosso di Multi-Tool, poi ognuno sceglie il suo, rosa compreso
 

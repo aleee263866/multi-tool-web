@@ -338,7 +338,7 @@ test('le trascrizioni: link, lingue e capoversi', () => {
 });
 
 test('un video di YouTube diventa testo, da una pagina che non vede altro', async () => {
-  await apri('youtube');
+  await apri('trascrivi');
   const chieste = [];
   let stato = { status: 'OK' };
   await ctx.route('https://www.youtube.com/**', async (r) => {
@@ -348,8 +348,8 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
       : u.searchParams.get('fmt') !== 'json3' ? {} : u.searchParams.get('lang') === 'it' ? AUTOMATICI : { events: [{ tStartMs: 0, segs: [{ utf8: 'hello <b>all</b>' }] }] };
     await r.fulfill({ json, headers: { 'access-control-allow-origin': 'null' } }); // come YouTube: solo a pagine senza origine
   });
-  const via = tasto('Trascrivi il video'), link = p.getByLabel('Link del video');
-  assert.equal(await p.locator('.fondo button:visible').count(), 1);
+  const via = tasto('Trascrivi il video'), link = p.getByLabel('Link di YouTube');
+  assert.equal(await p.locator('.corpo .b:visible').count(), 1);
   await link.fill('https://youtu.be/corto');
   assert.ok(await via.isDisabled());
   await link.fill('https://youtu.be/dQw4w9WgXcQ?si=segreto');
@@ -365,7 +365,7 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   await p.getByLabel('Lingua').selectOption('1');
   await p.waitForFunction(() => document.querySelector('textarea').value === '[0:00] hello <b>all</b>');
   await tasto('Indietro').click();
-  await p.getByRole('link', { name: 'YouTube' }).click(); // si ritrova
+  await p.getByRole('link', { name: 'Trascrivi' }).click(); // si ritrova
   const f = await salva('Condividi');
   assert.equal(f.nome, 'Le cellule vita morte.txt');
   assert.equal(f.dati.toString(), 'hello <b>all</b>');
@@ -387,16 +387,16 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   // Aprendolo dalla home il link copiato si prende da solo
   await tasto('Ricomincia').click();
   await tasto('Indietro').click();
-  await p.getByRole('link', { name: 'YouTube' }).click();
+  await p.getByRole('link', { name: 'Trascrivi' }).click();
   await area.waitFor();
   await tasto('Ricomincia').click();
   await tasto('Indietro').click();
   await copiato('la spesa');
-  await p.getByRole('link', { name: 'YouTube' }).click();
+  await p.getByRole('link', { name: 'Trascrivi' }).click();
   await p.getByText('Non hai copiato un link di YouTube.').waitFor();
   await tasto('Indietro').click();
   await copiato(null);
-  await p.getByRole('link', { name: 'YouTube' }).click();
+  await p.getByRole('link', { name: 'Trascrivi' }).click();
   await p.waitForTimeout(500);
   await tasto('Incolla e trascrivi').waitFor(); // chi chiude la nuvoletta trova il pulsante, senza rimproveri
   await copiato('https://youtu.be/dQw4w9WgXcQ');
@@ -406,12 +406,12 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   await tasto('Ricomincia').click();
   await p.goto(`${sito.url}#/youtube/https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=x`);
   await area.waitFor();
-  assert.equal(new URL(p.url()).hash, '#/youtube');
+  assert.equal(new URL(p.url()).hash, '#/trascrivi');
   await p.goto('about:blank');
   await p.goto(`${sito.url}#/youtube/${encodeURIComponent('https://youtu.be/dQw4w9WgXcQ?si=x')}`);
   await area.waitFor();
   await tasto('Indietro').click();
-  await p.getByRole('link', { name: 'YouTube' }).waitFor();
+  await p.getByRole('link', { name: 'Trascrivi' }).waitFor();
   await p.goto(`${sito.url}#/youtube/https://example.com/`);
   await p.getByText('Questo non è un link di YouTube.').waitFor();
   assert.equal(await p.locator('iframe').count(), 0);
@@ -443,11 +443,11 @@ test('un video del telefono diventa testo, senza che esca niente', { timeout: 24
   const video = new Output({ format: new MovOutputFormat(), target: new BufferTarget() });
   await (await Conversion.init({ input: new Input({ formats: [WAVE], source: new BlobSource(new Blob([voce])) }), output: video, showWarnings: false })).execute();
   const scegliVideo = () => p.getByRole('button', { name: /Scegli un video/ });
-  await scegli(scegliVideo(), { name: 'IMG_0042.MOV', mimeType: 'video/quicktime', buffer: Buffer.from(video.target.buffer) });
-  await p.getByText('La prima volta scarica').waitFor();
-  await tasto('Trascrivi').click();
+  const video1 = { name: 'IMG_0042.MOV', mimeType: 'video/quicktime', buffer: Buffer.from(video.target.buffer) };
+  await scegli(scegliVideo(), video1);
   await tasto('Annulla').click(); // si può cambiare idea
-  await tasto('Trascrivi').click();
+  await p.getByText('la prima volta scarica').waitFor();
+  await scegli(scegliVideo(), video1);
   await p.getByLabel('Testo').waitFor();
   const testo = await p.getByLabel('Testo').inputValue();
   assert.match(testo, /turbati non dalle cose, ma dal modo in cui le vedono/, testo);
@@ -460,16 +460,13 @@ test('un video del telefono diventa testo, senza che esca niente', { timeout: 24
   await tasto('Ricomincia').click();
   const presi = [];
   ctx.on('request', (r) => { if (r.url().endsWith('.bin')) presi.push(r.url()); });
+  await p.getByText('la prima volta scarica').waitFor({ state: 'hidden' });
   await scegli(scegliVideo(), { name: 'voce.wav', mimeType: 'audio/wav', buffer: voce });
-  await p.getByText('Lascia l\'app aperta').waitFor();
-  await p.getByText('La prima volta scarica').waitFor({ state: 'hidden' });
-  await tasto('Trascrivi').click();
   await p.getByLabel('Testo').waitFor();
   assert.match(await p.getByLabel('Testo').inputValue(), /turbati non dalle cose/);
   assert.deepEqual(presi, []);
   await tasto('Ricomincia').click();
   await scegli(scegliVideo(), join(campioni, 'muto.webm'));
-  await tasto('Trascrivi').click();
   await p.getByText('In questo file non c\'è audio.').waitFor();
   assert.deepEqual(fuori, []);
 });
