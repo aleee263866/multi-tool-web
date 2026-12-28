@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { COLORI } from './src/tema.js';
+import { prendiModello } from './modello.mjs';
 import { coltellino } from './src/logo.js';
 
 const qui = import.meta.dirname, out = join(qui, 'dist'), mod = join(qui, 'node_modules');
@@ -33,6 +34,14 @@ await cp(join(mod, 'tesseract.js/dist/worker.min.js'), join(out, 'testo/worker.j
 for (const v of ['', '-simd', '-relaxedsimd']) await cp(join(mod, `tesseract.js-core/tesseract-core${v}-lstm.wasm.js`), join(out, `testo/tesseract-core${v}-lstm.wasm.js`));
 for (const l of ['ita', 'eng']) await cp(join(mod, `@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`), join(out, `testo/${l}.traineddata.gz`));
 
+// Il parlato: il modello è grande, quindi viaggia a pezzi; l'app lo scarica solo a chi trascrive un video
+await build({ ...base, entryPoints: [join(qui, 'src/ascolto.js')], outdir: out, format: 'esm', define: { 'import.meta.url': 'self.location.href' } });
+await mkdir(join(out, 'voce'));
+const { vocaboli, ...modello } = await prendiModello(), PEZZO = 16e6;
+const voce = { motore: await readFile(join(mod, 'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm')), ...modello }, tutta = Buffer.concat(Object.values(voce));
+for (let i = 0; i * PEZZO < tutta.length; i++) await writeFile(join(out, `voce/${i}.bin`), tutta.subarray(i * PEZZO, (i + 1) * PEZZO));
+await writeFile(join(out, 'voce/indice.json'), JSON.stringify({ firma: createHash('sha256').update(tutta).update(JSON.stringify(vocaboli)).digest('hex').slice(0, 12), pezzi: Math.ceil(tutta.length / PEZZO), parti: Object.fromEntries(Object.entries(voce).map(([k, b]) => [k, b.length])), vocaboli }));
+
 // Una icona per colore: chi aggiunge l'app alla schermata Home trova quella del colore scelto
 const quadrata = (c) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#1c1b1e"/><g transform="translate(9.5 9.5) scale(.7)">${coltellino(c)}</g></svg>`;
 const png = (svg, w) => new Resvg(svg, { fitTo: { mode: 'width', value: w } }).render().asPng();
@@ -47,10 +56,10 @@ await cp(join(qui, 'LICENZE.txt'), join(out, 'LICENZE.txt'));
 
 // Senza internet: l'app e i PDF si scaricano subito, il motore del testo (pesante) al primo uso
 const tutti = (await readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(out.length + 1).replaceAll('\\', '/')).sort();
-const subito = tutti.filter((f) => !/^(testo\/|pdf\/(cmaps|standard_fonts|wasm|iccs)\/|LICENZE)/.test(f));
+const subito = tutti.filter((f) => !/^(testo\/|voce\/|pdf\/(cmaps|standard_fonts|wasm|iccs)\/|LICENZE)/.test(f));
 const firma = async (v) => { const h = createHash('sha256'); for (const f of v) h.update(f).update(await readFile(join(out, f))); return h.digest('hex').slice(0, 12); };
 const sw = (await readFile(join(qui, 'src/sw.js'), 'utf8'))
-  .replace('__APP__', await firma(tutti.filter((f) => !f.startsWith('testo/'))))
+  .replace('__APP__', await firma(tutti.filter((f) => !/^(testo|voce)\//.test(f))))
   .replace('__TESTO__', await firma(tutti.filter((f) => f.startsWith('testo/'))))
   .replace('__FILE__', JSON.stringify(['./', ...subito.filter((f) => f !== 'index.html')]));
 await writeFile(join(out, 'sw.js'), sw);

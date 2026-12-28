@@ -1,13 +1,15 @@
 // Usa l'app come la userebbe una persona, in formato iPhone. BROWSER=webkit prova il motore di Safari.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import playwright from 'playwright';
+import { BlobSource, BufferTarget, Conversion, Input, MovOutputFormat, Output, WAVE } from 'mediabunny';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { servi } from '../servi.mjs';
 import { COLORI, contrasto, tavolozza } from '../src/tema.js';
+import { HZ, affetta, parole, ricampiona } from '../src/suoni.js';
 import { capoversi, idVideo, inTesto, lingue, nomeLingua } from '../src/trascrizione.js';
 
 const motore = process.env.BROWSER ?? 'chromium', { defaultBrowserType, ...iphone } = playwright.devices['iPhone 14'];
@@ -418,6 +420,60 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   assert.equal(await p.evaluate(() => fetch('https://www.youtube.com/').then(() => 'esce', () => 'chiusa')), 'chiusa');
 });
 
+test('l\'audio cambia passo, si taglia nei silenzi e i pezzi tornano parole', () => {
+  const onda = (hz, s) => Float32Array.from({ length: hz * s }, (_, i) => Math.sin(2 * Math.PI * 300 * i / hz) / 2);
+  const da = onda(48000, 2), cambia = ricampiona(48000), fuori16 = [];
+  for (let i = 0; i < da.length; i += 1024) fuori16.push(...cambia(da.subarray(i, i + 1024)));
+  assert.ok(Math.abs(fuori16.length - 2 * HZ) < 100, String(fuori16.length));
+  const picco = Math.max(...fuori16.slice(1000, 20000));
+  assert.ok(picco > .45 && picco < .55, String(picco));
+  // 40 secondi con un silenzio a 15: il primo taglio cade lì, e non si perde un campione
+  const lungo = onda(HZ, 40).fill(0, 15 * HZ, 15.6 * HZ), taglia = affetta(), pezzi = [];
+  for (let i = 0; i < lungo.length; i += 4096) pezzi.push(...taglia(lungo.slice(i, i + 4096), false));
+  pezzi.push(...taglia(new Float32Array(0), true));
+  assert.ok(pezzi[1].da >= 15 && pezzi[1].da <= 15.6, String(pezzi[1].da));
+  assert.equal(pezzi.reduce((s, x) => s + x.audio.length, 0), lungo.length);
+  assert.deepEqual(parole([{ t: 0, id: 0 }, { t: 1, id: 1 }, { t: 5, id: 2 }], ['▁cia', 'o', '▁a'], 1).map((x) => x.testo.trim()), ['ciao', 'a']);
+});
+
+test('un video del telefono diventa testo, senza che esca niente', { timeout: 240000 }, async () => {
+  await apri('trascrivi');
+  p.setDefaultTimeout(20000);
+  const casa = join(campioni, '../.modello'), voce = await readFile(join(casa, (await readdir(casa)).find((x) => x.startsWith('sherpa') && !x.endsWith('.bz2')), 'test_wavs/it-italian.wav'));
+  const video = new Output({ format: new MovOutputFormat(), target: new BufferTarget() });
+  await (await Conversion.init({ input: new Input({ formats: [WAVE], source: new BlobSource(new Blob([voce])) }), output: video, showWarnings: false })).execute();
+  const scegliVideo = () => p.getByRole('button', { name: /Scegli un video/ });
+  await scegli(scegliVideo(), { name: 'IMG_0042.MOV', mimeType: 'video/quicktime', buffer: Buffer.from(video.target.buffer) });
+  await p.getByText('La prima volta scarica').waitFor();
+  await tasto('Trascrivi').click();
+  await tasto('Annulla').click(); // si può cambiare idea
+  await tasto('Trascrivi').click();
+  await p.getByLabel('Testo').waitFor();
+  const testo = await p.getByLabel('Testo').inputValue();
+  assert.match(testo, /turbati non dalle cose, ma dal modo in cui le vedono/, testo);
+  await p.getByText('Con i minuti').click();
+  assert.match(await p.getByLabel('Testo').inputValue(), /^\[0:00\] /);
+  // Uscendo si ritrova, e la seconda volta non scarica più niente
+  await tasto('Indietro').click();
+  await p.getByRole('link', { name: 'Trascrivi' }).click();
+  assert.equal(await p.getByLabel('Testo').inputValue(), testo);
+  await tasto('Ricomincia').click();
+  const presi = [];
+  ctx.on('request', (r) => { if (r.url().endsWith('.bin')) presi.push(r.url()); });
+  await scegli(scegliVideo(), { name: 'voce.wav', mimeType: 'audio/wav', buffer: voce });
+  await p.getByText('Lascia l\'app aperta').waitFor();
+  await p.getByText('La prima volta scarica').waitFor({ state: 'hidden' });
+  await tasto('Trascrivi').click();
+  await p.getByLabel('Testo').waitFor();
+  assert.match(await p.getByLabel('Testo').inputValue(), /turbati non dalle cose/);
+  assert.deepEqual(presi, []);
+  await tasto('Ricomincia').click();
+  await scegli(scegliVideo(), join(campioni, 'muto.webm'));
+  await tasto('Trascrivi').click();
+  await p.getByText('In questo file non c\'è audio.').waitFor();
+  assert.deepEqual(fuori, []);
+});
+
 test('le immagini cambiano formato e grandezza', async () => {
   await apri('immagini');
   await scegli(p.getByRole('button', { name: /Scegli le immagini/ }), { name: 'mare.png', mimeType: 'image/png', buffer: await disegno(3000, 1500) });
@@ -466,7 +522,7 @@ test('il colore scelto resta, e parte dal rosso', async () => {
 
 test('a 320 punti di larghezza non si esce dallo schermo', async () => {
   await apri('', { viewport: { width: 320, height: 640 }, screen: { width: 320, height: 640 } });
-  for (const s of ['', 'impostazioni', 'qr', 'testo', 'password']) {
+  for (const s of ['', 'impostazioni', 'qr', 'testo', 'trascrivi', 'password']) {
     await p.goto(`${sito.url}#/${s}`);
     await p.locator('h1').waitFor();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 320), `/${s} mentre entra`);

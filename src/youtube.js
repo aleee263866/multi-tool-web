@@ -1,7 +1,8 @@
 // Lo strumento YouTube: dal link di un video al testo di quello che dicono.
-import { Annullato, Detto, avviso, bottone, campo, h, interruttore } from './parti.js';
-import { bozze, lavora, risultato, testata } from './schermate.js';
-import { capoversi, idVideo, inTesto, lingue, nomeLingua } from './trascrizione.js';
+import { Annullato, Detto, avviso, bottone, campo, h } from './parti.js';
+import { mostraParlato } from './parlato.js';
+import { bozze, lavora, testata } from './schermate.js';
+import { capoversi, idVideo, lingue } from './trascrizione.js';
 
 const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const TITOLO = 'YouTube', SOTTO = 'Il testo di quello che dicono in un video';
@@ -49,7 +50,7 @@ export function chiediAppunti() {
 
 /** `link`: arriva da fuori, dal Comando Rapido, e si trascrive subito. */
 export function youtube(link) {
-  let ferma, v = link ? null : bozze.get(TITOLO) ?? null, minuti = false;
+  let ferma, v = link ? null : bozze.get(TITOLO) ?? null;
   const annulla = () => ferma?.(), attesa = (f) => { ferma = f; };
   const c = campo('Link del video', { type: 'url', inputmode: 'url', enterkeyhint: 'go', placeholder: 'https://youtu.be/...', oninput: segna, onpaste: () => setTimeout(() => { if (!via.disabled) { c.input.blur(); parti(); } }), onkeydown: (e) => { if (e.key === 'Enter') { e.target.blur(); if (!via.disabled) parti(); } } }, 'Nell\'app di YouTube: Condividi, poi Copia link.');
   // Un pulsante solo: con la casella vuota prende il link copiato, altrimenti usa quello scritto
@@ -79,36 +80,18 @@ export function youtube(link) {
       if (!voci.length) throw new Detto(perche(d));
       await l.avanza(0.6, 'Scarico il testo');
       await scarica(voci, 0);
-      return { titolo: d.titolo, canale: d.canale, voci, qui: 0 };
+      return { titolo: d.titolo, sotto: d.canale, voci: voci.map((x) => ({ ...x, nota: x.auto ? 'Sottotitoli automatici di YouTube: qualche parola può essere sbagliata.' : 'Sottotitoli scritti dall\'autore.' })), qui: 0 };
     }, annulla);
     if (!r || !main.isConnected) return;
     v = r;
-    bozze.set(TITOLO, v);
     mostra();
   }
   function mostra() {
-    const l = () => v.voci[v.qui];
-    const nota = h('p.nota', { role: 'status' });
-    const lingua = v.voci.length > 1 && h('select', { id: 'lingua', onchange: async () => {
-      const n = Number(lingua.value);
-      lingua.disabled = true;
-      try { await scarica(v.voci, n); v.qui = n; riempi(); } catch (e) { lingua.value = v.qui; if (!(e instanceof Annullato)) avviso(e instanceof Detto ? e.message : 'Non riesco a cambiare lingua. Riprova.', true); } finally { lingua.disabled = false; }
-    } }, v.voci.map((x, i) => h('option', { value: i }, nomeLingua(x.lingua) + (x.originale ? ' (originale)' : ''))));
-    const sopra = [h('div.testi.video', null, h('b', null, v.titolo), h('small', null, v.canale)), nota,
-      lingua && h('div.campo', null, h('label', { for: 'lingua' }, 'Lingua'), lingua),
-      interruttore('Con i minuti', 'Scrive quando comincia ogni capoverso', minuti, (x) => { minuti = x; riempi(); })];
-    const area = risultato(main, TITOLO, { testo: '', nome: `${v.titolo.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'trascrizione'}.txt`, sopra }, () => {
-      v = null; bozze.delete(TITOLO); c.input.value = ''; segna();
+    mostraParlato(main, TITOLO, v, { prendi: (n) => scarica(v.voci, n), daCapo: () => {
+      v = null; c.input.value = ''; segna();
       fondo.replaceChildren(daCopia, via);
       main.replaceChildren(testata(TITOLO, SOTTO), corpo, fondo);
-    });
-    function riempi() {
-      if (lingua) lingua.value = v.qui;
-      area.value = inTesto(l().testo, minuti);
-      const n = l().testo.reduce((s, x) => s + x.testo.split(' ').length, 0);
-      nota.textContent = `${n.toLocaleString('it')} parole. ${l().auto ? 'Sottotitoli automatici di YouTube: qualche parola può essere sbagliata.' : 'Sottotitoli scritti dall\'autore.'}`;
-    }
-    riempi();
+    } });
   }
   if (link) c.input.value = link;
   segna();

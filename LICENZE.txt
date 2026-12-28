@@ -6,4 +6,8 @@ Tesseract.js e tesseract.js-core     Apache-2.0   https://github.com/naptha/tess
 Dati italiano e inglese di Tesseract Apache-2.0   https://github.com/tesseract-ocr/tessdata_best
 qrcode-generator                     MIT          https://github.com/kazuhikoarase/qrcode-generator
 jsQR                                 Apache-2.0   https://github.com/cozmo/jsQR
+ONNX Runtime Web                     MIT          https://github.com/microsoft/onnxruntime
+Mediabunny                           MPL-2.0      https://github.com/Vanilagy/mediabunny
+Modello del parlato di NVIDIA NeMo   CC-BY-4.0    https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_multilingual_fastconformer_hybrid_large_pc
+  (versione ONNX di https://github.com/k2-fsa/sherpa-onnx)
 Icone Lucide                         ISC          https://lucide.dev

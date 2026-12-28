@@ -5,6 +5,7 @@ import giu from 'lucide-static/icons/arrow-down.svg';
 import destra from 'lucide-static/icons/arrow-right.svg';
 import fatto from 'lucide-static/icons/check.svg';
 import copia from 'lucide-static/icons/copy.svg';
+import parlato from 'lucide-static/icons/audio-lines.svg';
 import sottotitoli from 'lucide-static/icons/captions.svg';
 import incolla from 'lucide-static/icons/clipboard-paste.svg';
 import scarica from 'lucide-static/icons/download.svg';
@@ -30,7 +31,7 @@ import stringi from 'lucide-static/icons/shrink.svg';
 import cestino from 'lucide-static/icons/trash-2.svg';
 import attenzione from 'lucide-static/icons/triangle-alert.svg';
 import x from 'lucide-static/icons/x.svg';
-const TUTTE = { freccia, su, giu, destra, fatto, copia, sottotitoli, incolla, scarica, occhio, occhioNo, file, pila, cartella, immagine, foto, chiave, pagine, link, piu, presa, qr, gira, testo, forbici, impostazioni, condividi, stringi, cestino, attenzione, x };
+const TUTTE = { freccia, su, giu, destra, fatto, copia, parlato, sottotitoli, incolla, scarica, occhio, occhioNo, file, pila, cartella, immagine, foto, chiave, pagine, link, piu, presa, qr, gira, testo, forbici, impostazioni, condividi, stringi, cestino, attenzione, x };
 
 export function icona(nome, misura = 22) {
   const t = document.createElement('template');
