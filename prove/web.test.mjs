@@ -387,6 +387,16 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   // Aprendolo dalla home il link copiato si prende da solo
   await tasto('Ricomincia').click();
   await tasto('Indietro').click();
+  for (let i = 0; i < 25; i++) {
+    const k = chieste.length;
+    await p.getByRole('link', { name: 'Trascrivi' }).click();
+    try { await area.waitFor({ timeout: 6000 }); } catch {
+      console.log('DIAGNOSI', i, chieste.length - k, JSON.stringify(await p.evaluate(() => ({ hash: location.hash, testo: document.getElementById('app').innerText.slice(-300), avviso: document.getElementById('avviso').innerText, su: document.getElementById('avviso').dataset.su, cornici: document.querySelectorAll('iframe').length, link: document.querySelector('input')?.value, inerte: document.querySelector('.corpo')?.inert, attivo: document.activeElement?.outerHTML.slice(0, 90) }))));
+      await tasto('Indietro').click(); await p.waitForTimeout(500); continue;
+    }
+    await tasto('Ricomincia').click();
+    await tasto('Indietro').click();
+  }
   await p.getByRole('link', { name: 'Trascrivi' }).click();
   await area.waitFor();
   await tasto('Ricomincia').click();

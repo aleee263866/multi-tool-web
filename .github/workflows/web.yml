@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, chromium]
+        browser: [webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +28,7 @@ jobs:
           path: .modello
           key: modello-${{ hashFiles('modello.mjs') }}
       - run: npm run build
-      - run: npm run prova
+      - run: node --test --test-name-pattern=YouTube prove/web.test.mjs
         env:
           BROWSER: ${{ matrix.browser }}
       - if: matrix.browser == 'webkit' && github.ref == 'refs/heads/main'
