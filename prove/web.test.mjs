@@ -562,26 +562,3 @@ test('dopo la prima volta funziona senza internet', { skip: motore !== 'chromium
   await tasto('Unisci').click();
   assert.deepEqual(testi(await leggi((await salva()).dati)), ['uno 1', 'due 1']);
 });
-
-test('DIAGNOSI', { timeout: 280000 }, async () => {
-  let male = 0;
-  const t0 = Date.now();
-  for (let i = 0; i < 60 && Date.now() - t0 < 240000; i++) {
-    await apri('trascrivi');
-    await p.evaluate(() => { window.fatti = []; const t = performance.now(), d = (x) => window.fatti.push([Math.round(performance.now() - t), x]);
-      navigator.serviceWorker.addEventListener('controllerchange', () => d('controllo'));
-      addEventListener('message', (e) => d(e.data.pronta ? 'pronta' : e.data.errore ?? 'esito'));
-      new MutationObserver((v) => v.forEach((m) => { m.addedNodes.forEach((n) => { if (n.tagName === 'IFRAME') { d('cornice'); n.addEventListener('load', () => d('load')); } }); m.removedNodes.forEach((n) => n.tagName === 'IFRAME' && d('via')); })).observe(document.body, { childList: true });
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => { d('appunti'); return 'https://youtu.be/dQw4w9WgXcQ'; } } }); });
-    const rete = []; p.on('requestfailed', (r) => rete.push(r.url().slice(-40) + ' ' + r.failure()?.errorText));
-    await ctx.route('https://www.youtube.com/**', (r) => r.fulfill({ json: r.request().url().includes('player') ? { playabilityStatus: { status: 'OK' }, videoDetails: { title: 'x', author: 'y' }, captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: 'it', kind: 'asr', baseUrl: 'https://www.youtube.com/api/timedtext?v=x' }] } } } : AUTOMATICI, headers: { 'access-control-allow-origin': 'null' } }));
-    await p.waitForTimeout((i * 13) % 160);
-    const area = p.getByLabel('Testo', { exact: true });
-    try {
-      await tasto('Incolla e trascrivi').click(); await area.waitFor({ timeout: 5000 });
-      await tasto('Ricomincia').click(); await tasto('Indietro').click();
-      await p.getByRole('link', { name: 'Trascrivi' }).click(); await area.waitFor({ timeout: 5000 });
-    } catch { male++; console.log('DIAGNOSI', i, JSON.stringify(await p.evaluate(() => ({ fatti: window.fatti, hash: location.hash, testo: document.getElementById('app').innerText.slice(-160), c: !!navigator.serviceWorker.controller })).catch(String)), rete.join('; ')); }
-  }
-  console.log('DIAGNOSI male', male);
-});
