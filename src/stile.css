@@ -1,7 +1,7 @@
 /* Lo stile di Multi-Tool per Windows sul telefono. I colori arrivano da tema.js. */
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { background: var(--bg); color: var(--text); font: 1.0625rem/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding-block: 5rem 11rem; }
+html { touch-action: manipulation; background: var(--bg); color: var(--text); font: 1.0625rem/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding-block: 5rem 11rem; }
 body { margin: 0; min-height: 100dvh; }
 #app { overflow-x: clip; } /* le schermate entrano di lato senza allargare la pagina */
 h1, h2, p, ul, fieldset { margin: 0; padding: 0; }
@@ -30,7 +30,7 @@ svg { flex: none; display: block; }
 
 /* Home */
 .marchio { display: flex; align-items: center; gap: .625rem; font-size: 1.125rem; }
-.marchio > :is(svg, b) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.marchio > :is(svg, b) { -webkit-user-select: none; user-select: none; }
 .marchio .tasto { margin-inline-start: auto; margin-inline-end: -.625rem; }
 .home { gap: 1.25rem; }
 .riquadro { background: var(--card); border: 2px dashed color-mix(in srgb, var(--muted) 65%, var(--line)); border-radius: 1rem; padding: 1.5rem 1rem 1.25rem; text-align: center; }

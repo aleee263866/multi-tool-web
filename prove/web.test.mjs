@@ -101,6 +101,10 @@ test('sette tocchi sul logo chiamano Simba, che smonta la home e la rimette a po
     for (let i = 0; i < 6; i++) await p.locator('.marchio b').tap();
     await p.waitForTimeout(800);
     assert.equal(await p.locator('dialog.simba').count(), 0);
+    // Due tocchi vicini sul logo non devono ingrandire la pagina: Safari lo fa se nessuno ferma il tocco
+    assert.ok(await p.locator('.marchio b').evaluate((b) => !b.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }))));
+    assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).touchAction), 'manipulation');
+    await p.waitForTimeout(700);
     await chiama();
     await simba().waitFor();
     assert.ok(await spostati() > 5);
