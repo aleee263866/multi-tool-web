@@ -110,9 +110,11 @@ segui();
 if ('serviceWorker' in navigator) {
   const c = navigator.serviceWorker;
   c.register('sw.js').then((r) => {
-    const vedi = (w) => { if (w.state === 'installed' && c.controller) { pronta = w; aggiornati(); } };
+    let prec = !!r.active;
+    // Senza una versione già attiva è la prima installazione, non un aggiornamento: Safari a volte la annuncia quando ha già preso il controllo
+    const vedi = (w) => { if (w.state === 'installed' && prec) { pronta = w; aggiornati(); } };
     if (r.waiting) vedi(r.waiting);
-    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => vedi(w)); });
+    r.addEventListener('updatefound', () => { prec = !!r.active; const w = r.installing; w.addEventListener('statechange', () => vedi(w)); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
   }).catch(() => {});
   c.addEventListener('controllerchange', () => { if (pronta) { cambio = true; aggiornati(); } });

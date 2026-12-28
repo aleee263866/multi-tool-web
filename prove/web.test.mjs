@@ -575,7 +575,7 @@ test('DIAGNOSI', { timeout: 280000 }, async () => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => { d('appunti'); return 'https://youtu.be/dQw4w9WgXcQ'; } } }); });
     const rete = []; p.on('requestfailed', (r) => rete.push(r.url().slice(-40) + ' ' + r.failure()?.errorText));
     await ctx.route('https://www.youtube.com/**', (r) => r.fulfill({ json: r.request().url().includes('player') ? { playabilityStatus: { status: 'OK' }, videoDetails: { title: 'x', author: 'y' }, captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: 'it', kind: 'asr', baseUrl: 'https://www.youtube.com/api/timedtext?v=x' }] } } } : AUTOMATICI, headers: { 'access-control-allow-origin': 'null' } }));
-    await p.waitForTimeout((i * 37) % 700);
+    await p.waitForTimeout((i * 13) % 160);
     const area = p.getByLabel('Testo', { exact: true });
     try {
       await tasto('Incolla e trascrivi').click(); await area.waitFor({ timeout: 5000 });
