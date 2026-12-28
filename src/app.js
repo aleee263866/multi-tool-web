@@ -9,7 +9,7 @@ import { COLORI, aspetto, cambiaAspetto, segui } from './tema.js';
 
 const app = document.getElementById('app');
 const logo = (n) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="4 2 58 58" width="${n}" height="${n}" aria-hidden="true">${coltellino('var(--acc)')}</svg>`; return t.content.firstChild; };
-const daHome = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const daHome = () => window.Android || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const ricorda = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 

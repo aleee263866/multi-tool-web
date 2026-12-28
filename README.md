@@ -7,6 +7,8 @@
 - **Utility:** testo da foto e PDF, immagini, codici QR
 - **Colori:** parte dal rosso di Multi-Tool, poi ognuno sceglie il suo, rosa compreso
 
+**Android:** `multi-tool.apk` è la stessa web app in una sua finestra. Si ricostruisce con `android/costruisci.sh`.
+
 I file si lavorano sul telefono e non passano da nessun server. Solo le trascrizioni parlano con YouTube, da una pagina isolata (`src/youtube.html`) che non vede altro che il link. Dopo la prima apertura funziona anche senza internet.
 
 ## Com'è fatta
