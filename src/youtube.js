@@ -35,22 +35,37 @@ function perche({ stato, perche: p }) {
   return p ? `YouTube dice: ${p}` : 'YouTube non mi ha fatto leggere questo video. Riprova più tardi.';
 }
 
+let chiesti = null;
+/**
+ * Da chiamare al tocco che apre lo strumento. iOS lascia leggere gli appunti solo con la sua nuvoletta Incolla: farla uscire
+ * subito evita di dover toccare prima un pulsante nostro. Un attimo dopo, perché mentre aspetta la risposta la pagina è ferma;
+ * entro un secondo Safari la considera ancora chiesta da quel tocco. Se non esce, resta il pulsante.
+ */
+export function chiediAppunti() {
+  if (!iphone || !navigator.clipboard?.readText || bozze.has(TITOLO)) return;
+  chiesti = new Promise((ok, no) => setTimeout(() => navigator.clipboard.readText().then(ok, no), 350));
+  chiesti.catch(() => {});
+}
+
 /** `link`: arriva da fuori, dal Comando Rapido, e si trascrive subito. */
 export function youtube(link) {
   let ferma, v = link ? null : bozze.get(TITOLO) ?? null, minuti = false;
   const annulla = () => ferma?.(), attesa = (f) => { ferma = f; };
   const c = campo('Link del video', { type: 'url', inputmode: 'url', enterkeyhint: 'go', placeholder: 'https://youtu.be/...', oninput: segna, onpaste: () => setTimeout(() => { if (!via.disabled) { c.input.blur(); parti(); } }), onkeydown: (e) => { if (e.key === 'Enter') { e.target.blur(); if (!via.disabled) parti(); } } }, 'Nell\'app di YouTube: Condividi, poi Copia link.');
-  const via = bottone('Trascrivi il video', 'sottotitoli', parti, { principale: true }), fondo = h('div.fondo', null, via);
-  const incolla = navigator.clipboard?.readText && bottone('Usa il link copiato', 'incolla', async () => {
-    let t = '';
-    try { t = await navigator.clipboard.readText(); } catch { return avviso(iphone ? 'Quando esce la nuvoletta Incolla, tocca anche quella.' : 'Non posso leggere gli appunti: incolla il link nella casella.', true); }
-    if (!idVideo(t)) return avviso('Negli appunti non c\'è un link di YouTube.', true);
+  // Un pulsante solo: con la casella vuota prende il link copiato, altrimenti usa quello scritto
+  const leggibili = !!navigator.clipboard?.readText;
+  const daCopia = bottone('Incolla e trascrivi', 'incolla', () => usa(navigator.clipboard.readText(), true), { principale: true });
+  const via = bottone('Trascrivi il video', 'sottotitoli', parti, { principale: true }), fondo = h('div.fondo', null, daCopia, via);
+  async function usa(appunti, chiesto) {
+    let t;
+    try { t = await appunti; } catch { if (chiesto) avviso(iphone ? 'Quando esce la nuvoletta Incolla, tocca anche quella.' : 'Non posso leggere gli appunti: incolla il link nella casella.', true); return; }
+    if (!main.isConnected || c.input.value) return;
+    if (!idVideo(t)) return avviso('Non hai copiato un link di YouTube.', true);
     c.input.value = t.trim(); segna(); parti();
-  });
-  // La nuvoletta è la conferma di iOS: un sito non può evitarla, quindi la si annuncia
-  const corpo = h('div.corpo', null, c.nodo, incolla && h('div.campo', null, incolla, iphone && h('p.nota', null, 'L\'iPhone chiede conferma: tocca anche la nuvoletta Incolla.')), h('p.nota', null, 'Prendo i sottotitoli scritti dall\'autore. Se non ci sono, quelli automatici di YouTube ripuliti.'));
+  }
+  const corpo = h('div.corpo', null, c.nodo, h('p.nota', null, 'Prendo i sottotitoli scritti dall\'autore. Se non ci sono, quelli automatici di YouTube ripuliti.'));
   const main = h('main.schermo', null, testata(TITOLO, SOTTO), corpo, fondo);
-  function segna() { via.disabled = !idVideo(c.input.value); }
+  function segna() { const vuota = leggibili && !c.input.value; daCopia.hidden = !vuota; via.hidden = vuota; via.disabled = !idVideo(c.input.value); }
 
   async function scarica(l, n) {
     if (!l[n].testo) l[n].testo = capoversi(await chiedi({ testo: l[n].url }, attesa), l[n].auto);
@@ -84,7 +99,7 @@ export function youtube(link) {
       interruttore('Con i minuti', 'Scrive quando comincia ogni capoverso', minuti, (x) => { minuti = x; riempi(); })];
     const area = risultato(main, TITOLO, { testo: '', nome: `${v.titolo.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'trascrizione'}.txt`, sopra }, () => {
       v = null; bozze.delete(TITOLO); c.input.value = ''; segna();
-      fondo.replaceChildren(via);
+      fondo.replaceChildren(daCopia, via);
       main.replaceChildren(testata(TITOLO, SOTTO), corpo, fondo);
     });
     function riempi() {
@@ -99,6 +114,8 @@ export function youtube(link) {
   segna();
   if (v) mostra();
   else if (link) { if (via.disabled) avviso('Questo non è un link di YouTube.', true); else parti(); }
+  else if (chiesti) usa(chiesti);
+  chiesti = null;
   main.chiudi = annulla;
   return main;
 }

@@ -347,6 +347,8 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
     await r.fulfill({ json, headers: { 'access-control-allow-origin': 'null' } }); // come YouTube: solo a pagine senza origine
   });
   const via = tasto('Trascrivi il video'), link = p.getByLabel('Link del video');
+  assert.equal(await p.locator('.fondo button:visible').count(), 1);
+  await link.fill('https://youtu.be/corto');
   assert.ok(await via.isDisabled());
   await link.fill('https://youtu.be/dQw4w9WgXcQ?si=segreto');
   await via.click();
@@ -370,13 +372,33 @@ test('un video di YouTube diventa testo, da una pagina che non vede altro', asyn
   await link.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await via.click();
   await p.getByText(/non si fida di questa rete/).waitFor();
-  // Il link copiato parte da solo; se la conferma dell'iPhone viene rifiutata lo si dice
   stato = { status: 'OK' };
-  await p.evaluate(() => { navigator.clipboard.readText = async () => { throw new DOMException('', 'NotAllowedError'); }; });
-  await tasto('Usa il link copiato').click();
+  await link.fill('');
+  // Un tasto solo; se la conferma dell'iPhone viene rifiutata lo si dice
+  const copiato = (x) => p.evaluate((x) => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => { if (x === null) throw new DOMException('', 'NotAllowedError'); return x; } } }); }, x);
+  await copiato(null);
+  await tasto('Incolla e trascrivi').click();
   await p.getByText('Quando esce la nuvoletta Incolla, tocca anche quella.').waitFor();
-  await p.evaluate(() => { navigator.clipboard.readText = async () => 'https://youtu.be/dQw4w9WgXcQ'; });
-  await tasto('Usa il link copiato').click();
+  await copiato('https://youtu.be/dQw4w9WgXcQ');
+  await tasto('Incolla e trascrivi').click();
+  await area.waitFor();
+  // Aprendolo dalla home il link copiato si prende da solo
+  await tasto('Ricomincia').click();
+  await tasto('Indietro').click();
+  await p.getByRole('link', { name: 'YouTube' }).click();
+  await area.waitFor();
+  await tasto('Ricomincia').click();
+  await tasto('Indietro').click();
+  await copiato('la spesa');
+  await p.getByRole('link', { name: 'YouTube' }).click();
+  await p.getByText('Non hai copiato un link di YouTube.').waitFor();
+  await tasto('Indietro').click();
+  await copiato(null);
+  await p.getByRole('link', { name: 'YouTube' }).click();
+  await p.waitForTimeout(500);
+  await tasto('Incolla e trascrivi').waitFor(); // chi chiude la nuvoletta trova il pulsante, senza rimproveri
+  await copiato('https://youtu.be/dQw4w9WgXcQ');
+  await tasto('Incolla e trascrivi').click();
   await area.waitFor();
   // Dal Comando Rapido: il link è nell'indirizzo, parte da solo e l'indirizzo torna pulito
   await tasto('Ricomincia').click();
