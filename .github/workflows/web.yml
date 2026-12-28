@@ -28,7 +28,7 @@ jobs:
           path: .modello
           key: modello-${{ hashFiles('modello.mjs') }}
       - run: npm run build
-      - run: node --test --test-name-pattern=YouTube prove/web.test.mjs
+      - run: node --test --test-name-pattern=DIAGNOSI prove/web.test.mjs
         env:
           BROWSER: ${{ matrix.browser }}
       - if: matrix.browser == 'webkit' && github.ref == 'refs/heads/main'
