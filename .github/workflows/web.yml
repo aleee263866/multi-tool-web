@@ -23,6 +23,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - uses: actions/cache@v4
+        with:
+          path: .modello
+          key: modello-${{ hashFiles('modello.mjs') }}
       - run: npm run build
       - run: npm run prova
         env:

@@ -82,9 +82,9 @@ export function elenco(stato, { ordina, cambia }) {
 
 /**
  * Uno strumento che parte da file. `opzioni(stato, aggiorna)` dà i comandi, `pronto(stato)` dice se si può partire
- * (true oppure il perché no), `fai(stato, lavoro)` restituisce { file, nota } o { testo, nome }.
+ * (true oppure il perché no), `fai(stato, lavoro)` restituisce { file, nota } o { testo, nome }; `mostra` se il risultato ha una schermata sua.
  */
-export function strumento({ titolo, sotto, accetta, va, invito, molti = true, ordina, opzioni, azione, ico, pronto = () => true, fai, annulla }) {
+export function strumento({ titolo, sotto, accetta, va, invito, molti = true, ordina, opzioni, azione, ico, pronto = () => true, fai, annulla, mostra }) {
   const stato = { file: (ordina && bozze.get(titolo)) || [] }, ritrovati = stato.file.length;
   const vuoto = h('button.scegli', { type: 'button', onclick: () => prendine() }, h('span.tondo', null, icona(ico, 26)), h('b', null, invito), h('small', null, 'Resta tutto sul tuo telefono'));
   const lista = elenco(stato, { ordina, cambia: aggiorna });
@@ -114,7 +114,10 @@ export function strumento({ titolo, sotto, accetta, va, invito, molti = true, or
   async function parti() {
     const r = await lavora(fondo, (l) => fai(stato, l), annulla);
     if (r) bozze.delete(titolo);
-    if (r && main.isConnected) risultato(main, titolo, r, () => { main.replaceChildren(testata(titolo, sotto), corpo, fondo); fondo.replaceChildren(perche, via); stato.file = []; aggiorna(); });
+    if (r && main.isConnected) {
+      const daCapo = () => { main.replaceChildren(testata(titolo, sotto), corpo, fondo); fondo.replaceChildren(perche, via); stato.file = []; aggiorna(); };
+      if (mostra) mostra(r, daCapo); else risultato(main, titolo, r, daCapo);
+    }
   }
   pannello.append(...(opzioni?.(stato, aggiorna) ?? []));
   const portati = prendi();

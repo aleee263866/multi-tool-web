@@ -84,5 +84,5 @@ export function capoversi(json, auto) {
 }
 
 const due = (n) => String(n).padStart(2, '0');
-const minuto = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${due(Math.floor(s / 60) % 60)}:${due(s % 60)}` : `${Math.floor(s / 60)}:${due(s % 60)}`);
+export const minuto = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${due(Math.floor(s / 60) % 60)}:${due(s % 60)}` : `${Math.floor(s / 60)}:${due(s % 60)}`);
 export const inTesto = (v, minuti) => v.map((c) => (minuti ? `[${minuto(c.da)}] ${c.testo}` : c.testo)).join('\n\n');
