@@ -12,9 +12,11 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !u.href.startsWith(qui)) return;
   // Il modello del parlato lo conserva ascolto.js, a pezzi
   if (u.href.startsWith(qui + 'voce/')) return;
+  if (u.pathname.endsWith('.apk')) return; // l'app per Android si scarica dal sito, non è una pagina
   e.respondWith((async () => {
     const c = await caches.open(u.href.startsWith(qui + 'testo/') ? TESTO : APP);
-    const chiave = e.request.mode === 'navigate' && !u.pathname.endsWith('/youtube.html') ? qui : e.request;
+    // Solo la pagina dell'app: gli altri file aperti a mano restano quello che sono
+    const chiave = e.request.mode === 'navigate' && /\/(index\.html)?$/.test(u.pathname) ? qui : e.request;
     const gia = await c.match(chiave, { ignoreSearch: true });
     if (gia) return gia;
     const r = await fetch(e.request);

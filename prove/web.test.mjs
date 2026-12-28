@@ -593,3 +593,12 @@ test('dopo la prima volta funziona senza internet', { skip: motore !== 'chromium
   await tasto('Unisci').click();
   assert.deepEqual(testi(await leggi((await salva()).dati)), ['uno 1', 'due 1']);
 });
+
+test('il link dell\'app per Android scarica il file anche a chi ha già aperto Multi-Tool', { skip: motore !== 'chromium' }, async () => {
+  await apri();
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await p.reload();
+  const [d] = await Promise.all([p.waitForEvent('download'), p.goto(`${sito.url}multi-tool.apk`).catch(() => {})]);
+  assert.equal(d.suggestedFilename(), 'multi-tool.apk');
+  assert.deepEqual(await readFile(await d.path()), await readFile(join(campioni, '../android/multi-tool.apk')));
+});
