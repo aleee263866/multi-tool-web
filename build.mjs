@@ -23,6 +23,8 @@ const cornice = (await build({ ...base, entryPoints: [join(qui, 'src/cornice.js'
 if (cornice.includes('</')) throw new Error('cornice.js non può stare dentro una pagina');
 await writeFile(join(out, 'youtube.html'), (await readFile(join(qui, 'src/youtube.html'), 'utf8')).replace('__FIRMA__', `sha256-${createHash('sha256').update(cornice).digest('base64')}`).replace('__CODICE__', () => cornice));
 
+await cp(join(qui, 'src/simba'), join(out, 'simba'), { recursive: true });
+
 // Lettura dei PDF
 await mkdir(join(out, 'pdf'));
 await cp(join(mod, 'pdfjs-dist/legacy/build/pdf.worker.min.mjs'), join(out, 'pdf/worker.js'));
