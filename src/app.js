@@ -21,7 +21,7 @@ function home() {
     h('div.riquadro', null, h('b', null, 'Parti da una foto o da un PDF'), h('p', null, 'Ti mostro subito cosa ci puoi fare'),
       bottone('Scegli file', 'cartella', async () => { scegliendo = true; const f = await scegli('image/*,application/pdf,.pdf', true); scegliendo = false; if (f.length) porta(f, 'file'); }, { principale: true })),
     invito(),
-    [...gruppi].map(([g, v]) => h('section', null, h('h2', null, g), h('nav.griglia', { 'aria-label': g }, v.map(([k, s]) => h('a.mattonella', { href: `#/${k}` }, icona(s.ico, 26), h('span', null, s.nome)))))));
+    [...gruppi].map(([g, v]) => h('section', null, h('h2', null, g), h('nav.griglia', { 'aria-label': g }, v.map(([k, s]) => h('a.mattonella', { href: `#/${k}`, onclick: s.tocco }, icona(s.ico, 26), h('span', null, s.nome)))))));
 }
 
 /** Come si mette nella schermata Home: su iPhone lo può fare solo chi lo usa. */

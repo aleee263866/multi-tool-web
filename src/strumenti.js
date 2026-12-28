@@ -2,7 +2,7 @@
 import { icona } from './icone.js';
 import { Detto, avviso, bottone, campo, h, scelta, tasto } from './parti.js';
 import { fogli } from './fogli.js';
-import { youtube } from './youtube.js';
+import { chiediAppunti, youtube } from './youtube.js';
 import { grande, paginaGrande } from './guarda.js';
 import { apriImmagine, condividi, copia, eImmagine, ePdf, inBlob, libera, peso, quanti, scansiona, scegli, suTela, tela, tronco } from './file.js';
 import { bozze, lavora, porta, prendi, risultato, strumento, testata } from './schermate.js';
@@ -263,7 +263,7 @@ export const STRUMENTI = {
   dividi: { nome: 'Dividi', ico: 'forbici', apri: dividi, gruppo: 'PDF', per: (f) => f.length === 1 && ePdf(f[0]), dice: 'Estrai le pagine che ti servono' },
   alleggerisci: { nome: 'Alleggerisci', ico: 'stringi', apri: alleggerisci, gruppo: 'PDF', per: (f) => f.every(ePdf), dice: 'Più facile da mandare' },
   password: { nome: 'Password', ico: 'chiave', apri: password, gruppo: 'PDF', per: (f) => f.every(ePdf), dice: 'Mettila o toglila' },
-  youtube: { nome: 'YouTube', ico: 'sottotitoli', apri: youtube, gruppo: 'Utility', per: () => false, dice: 'Il testo di un video' },
+  youtube: { nome: 'YouTube', ico: 'sottotitoli', apri: youtube, tocco: chiediAppunti, gruppo: 'Utility', per: () => false, dice: 'Il testo di un video' },
   testo: { nome: 'Testo', ico: 'testo', apri: testo, gruppo: 'Utility', per: () => true, dice: 'Copia il testo da foto e PDF' },
   immagini: { nome: 'Immagini', ico: 'immagine', apri: immagini, gruppo: 'Utility', per: (f) => f.every(eImmagine), dice: 'Converti o rimpicciolisci' },
   qr: { nome: 'Codice QR', ico: 'qr', apri: qr, gruppo: 'Utility', per: (f) => f.length === 1 && eImmagine(f[0]), dice: 'Leggi il codice nella foto' },
